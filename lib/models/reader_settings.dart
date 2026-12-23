@@ -1,0 +1,133 @@
+/// Uygulama geneli tema modu.
+enum AppThemeMode {
+  system('Sistem'),
+  light('Açık'),
+  dark('Karanlık');
+
+  const AppThemeMode(this.label);
+  final String label;
+}
+
+/// PDF sayfa görünüm ve renk modları.
+enum ReadingColorMode {
+  day('Gündüz'),
+  warmPaper('Krem'),
+  sepia('Sepya'),
+  dark('Karanlık'),
+  amoled('AMOLED');
+
+  const ReadingColorMode(this.label);
+  final String label;
+
+  bool get isDark => this == ReadingColorMode.dark || this == ReadingColorMode.amoled;
+}
+
+/// Sayfa çevirme geçiş animasyonları.
+enum PageTurnMode {
+  curl('3D Kıvrım'),
+  slide('Kaydırma'),
+  fade('Solma'),
+  verticalScroll('Dikey');
+
+  const PageTurnMode(this.label);
+  final String label;
+}
+
+/// Kullanıcı tema, okuma ışığı ve animasyon tercihlerini tutar.
+class ReaderSettings {
+  const ReaderSettings({
+    this.appThemeMode = AppThemeMode.system,
+    this.colorMode = ReadingColorMode.day,
+    this.nightLightEnabled = false,
+    this.nightLightIntensity = 0.45,
+    this.autoNightLight = false,
+    this.pageTurnMode = PageTurnMode.curl,
+    this.brightness = 0.65,
+    this.useSystemBrightness = true,
+    this.extraDim = 0.0,
+    this.keepScreenOn = true,
+  });
+
+  final AppThemeMode appThemeMode;
+  final ReadingColorMode colorMode;
+  final bool nightLightEnabled;
+  final double nightLightIntensity;
+  final bool autoNightLight;
+  final PageTurnMode pageTurnMode;
+  final double brightness;
+  final bool useSystemBrightness;
+  final double extraDim;
+  final bool keepScreenOn;
+
+  /// Akşam 20:00 ile sabah 07:00 arası gece ışığı zaman aralığı.
+  static bool isNightTime(DateTime now) {
+    return now.hour >= 20 || now.hour < 7;
+  }
+
+  /// Manuel veya otomatik ayara göre gece ışığının aktif olup olmadığını döner.
+  bool isNightLightActive(DateTime now) {
+    return nightLightEnabled || (autoNightLight && isNightTime(now));
+  }
+
+  /// Aktif sıcak amber yoğunluğu (0.0 – 1.0).
+  double effectiveNightLightIntensity(DateTime now) {
+    if (!isNightLightActive(now)) return 0.0;
+    return nightLightIntensity.clamp(0.0, 1.0);
+  }
+
+  ReaderSettings copyWith({
+    AppThemeMode? appThemeMode,
+    ReadingColorMode? colorMode,
+    bool? nightLightEnabled,
+    double? nightLightIntensity,
+    bool? autoNightLight,
+    PageTurnMode? pageTurnMode,
+    double? brightness,
+    bool? useSystemBrightness,
+    double? extraDim,
+    bool? keepScreenOn,
+  }) {
+    return ReaderSettings(
+      appThemeMode: appThemeMode ?? this.appThemeMode,
+      colorMode: colorMode ?? this.colorMode,
+      nightLightEnabled: nightLightEnabled ?? this.nightLightEnabled,
+      nightLightIntensity: (nightLightIntensity ?? this.nightLightIntensity).clamp(0.0, 1.0),
+      autoNightLight: autoNightLight ?? this.autoNightLight,
+      pageTurnMode: pageTurnMode ?? this.pageTurnMode,
+      brightness: (brightness ?? this.brightness).clamp(0.05, 1.0),
+      useSystemBrightness: useSystemBrightness ?? this.useSystemBrightness,
+      extraDim: (extraDim ?? this.extraDim).clamp(0.0, 0.65),
+      keepScreenOn: keepScreenOn ?? this.keepScreenOn,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ReaderSettings &&
+            other.appThemeMode == appThemeMode &&
+            other.colorMode == colorMode &&
+            other.nightLightEnabled == nightLightEnabled &&
+            other.nightLightIntensity == nightLightIntensity &&
+            other.autoNightLight == autoNightLight &&
+            other.pageTurnMode == pageTurnMode &&
+            other.brightness == brightness &&
+            other.useSystemBrightness == useSystemBrightness &&
+            other.extraDim == extraDim &&
+            other.keepScreenOn == keepScreenOn);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        appThemeMode,
+        colorMode,
+        nightLightEnabled,
+        nightLightIntensity,
+        autoNightLight,
+        pageTurnMode,
+        brightness,
+        useSystemBrightness,
+        extraDim,
+        keepScreenOn,
+      );
+}

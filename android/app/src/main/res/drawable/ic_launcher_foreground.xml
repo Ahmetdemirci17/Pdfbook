@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle book shadow -->
+    <path
+        android:fillColor="#33280B05"
+        android:pathData="M24,41 C31,37 42,37 54,43 C66,37 77,37 84,41 L84,74 C76,70 65,70 54,76 C43,70 32,70 24,74 Z" />
+    <!-- Book cover backing -->
+    <path
+        android:fillColor="#FFE2A06E"
+        android:pathData="M23,37 C31,33 43,33 54,39 C65,33 77,33 85,37 L85,72 C76,68 65,68 54,74 C43,68 32,68 23,72 Z" />
+    <!-- Left cream page -->
+    <path
+        android:fillColor="#FFFFF7EA"
+        android:pathData="M26,38 C34,34 44,34 53,39 L53,71 C44,66 34,66 26,70 Z" />
+    <!-- Right warm paper page -->
+    <path
+        android:fillColor="#FFF5E6CC"
+        android:pathData="M55,39 C64,34 74,34 82,38 L82,70 C74,66 64,66 55,71 Z" />
+    <!-- Subtle text lines on left page -->
+    <path
+        android:strokeColor="#559A442C"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M32,45 L47,47 M32,52 L47,54 M32,59 L43,60.5" />
+    <!-- Subtle text lines on right page -->
+    <path
+        android:strokeColor="#449A442C"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M61,47 L76,45 M61,54 L76,52" />
+    <!-- Center spine -->
+    <path
+        android:fillColor="#FFC99B72"
+        android:pathData="M52.8,38.5 L55.2,38.5 L55.2,72 L52.8,72 Z" />
+    <!-- Bookmark ribbon -->
+    <path
+        android:fillColor="#FFE86B3A"
+        android:pathData="M66,35 L73,34 L73,53 L69.5,49.5 L66,53 Z" />
+</vector>
