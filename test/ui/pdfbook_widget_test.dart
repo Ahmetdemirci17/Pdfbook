@@ -145,9 +145,22 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('En Uzun Seri'), findsOneWidget);
+
+    // Ayarlar sekmesi: Sayfa Çevirme Sesi aç/kapa
+    await tester.tap(find.text('Ayarlar'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -350));
+    await tester.pumpAndSettle();
+    final settingsSoundFinder = find.text('Sayfa Çevirme Sesi');
+    await tester.ensureVisible(settingsSoundFinder);
+    await tester.pumpAndSettle();
+    expect(settings.settings.pageTurnSoundEnabled, isTrue);
+    await tester.tap(settingsSoundFinder);
+    await tester.pumpAndSettle();
+    expect(settings.settings.pageTurnSoundEnabled, isFalse);
   });
 
-  testWidgets('ReaderAppearanceSheet updates color mode, night light, and animation mode', (tester) async {
+  testWidgets('ReaderAppearanceSheet updates color mode, night light, sound, and animation mode', (tester) async {
     final settings = await createSettings();
 
     await tester.pumpWidget(
@@ -175,5 +188,12 @@ void main() {
     await tester.tap(nightSwitch);
     await tester.pumpAndSettle();
     expect(settings.settings.nightLightEnabled, isTrue);
+
+    expect(settings.settings.pageTurnSoundEnabled, isTrue);
+    final soundSwitch = find.byType(Switch).at(3);
+    await tester.ensureVisible(soundSwitch);
+    await tester.tap(soundSwitch);
+    await tester.pumpAndSettle();
+    expect(settings.settings.pageTurnSoundEnabled, isFalse);
   });
 }

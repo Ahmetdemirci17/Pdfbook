@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdfbook/data/page_sound_service.dart';
 import 'package:pdfbook/ui/reader/interactive_book_page_view.dart';
 
 void main() {
@@ -112,6 +113,25 @@ void main() {
     });
   });
 
+  group('PageSoundService', () {
+    test('invokes debug hook and ignores missing platform channel cleanly', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final played = <PageSoundKind>[];
+      PageSoundService.debugOnPlay = played.add;
+      addTearDown(() => PageSoundService.debugOnPlay = null);
+
+      await PageSoundService.play(PageSoundKind.forward);
+      await PageSoundService.play(PageSoundKind.back);
+      await PageSoundService.play(PageSoundKind.cancel);
+
+      expect(played, [
+        PageSoundKind.forward,
+        PageSoundKind.back,
+        PageSoundKind.cancel,
+      ]);
+    });
+  });
+
   group('InteractiveBookPageView widget', () {
     setUp(() {
       InteractiveBookPageView.debugDisableShader = true;
@@ -138,9 +158,10 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('snaps back below 50% and turns page past 50% in both directions', (tester) async {
+    testWidgets('snaps back below 50% and turns page past 50% with sound callbacks', (tester) async {
       final controller = InteractiveBookPageController(initialPage: 0);
       final changes = <int>[];
+      final soundEvents = <String>[];
 
       tester.view.physicalSize = const Size(400, 700);
       tester.view.devicePixelRatio = 1.0;
@@ -154,6 +175,8 @@ void main() {
               controller: controller,
               itemCount: 3,
               onPageChanged: changes.add,
+              onTurnCommitted: (forward) => soundEvents.add(forward ? 'forward' : 'back'),
+              onTurnCancelled: () => soundEvents.add('cancel'),
               itemBuilder: (_, index) => Listener(
                 behavior: HitTestBehavior.translucent,
                 onPointerDown: (_) {},
@@ -173,7 +196,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Sayfa 1'), findsOneWidget);
 
-      // Sağdan sola %35 sürükle: geri kapanmalı.
+      // Sağdan sola %35 sürükle: geri kapanmalı ve cancel sesi tetiklenmeli.
       await dragSlowly(
         tester,
         start: const Offset(360, 350),
@@ -181,9 +204,10 @@ void main() {
       );
       expect(controller.page, 0);
       expect(changes, isEmpty);
+      expect(soundEvents, ['cancel']);
       expect(find.text('Sayfa 1'), findsOneWidget);
 
-      // Sağdan sola %70 sürükle: sonraki sayfaya geçmeli.
+      // Sağdan sola %70 sürükle: sonraki sayfaya geçmeli ve forward sesi tetiklenmeli.
       await dragSlowly(
         tester,
         start: const Offset(360, 350),
@@ -191,9 +215,10 @@ void main() {
       );
       expect(controller.page, 1);
       expect(changes, [1]);
+      expect(soundEvents, ['cancel', 'forward']);
       expect(find.text('Sayfa 2'), findsOneWidget);
 
-      // Soldan sağa %70 sürükle: önceki sayfaya dönmeli.
+      // Soldan sağa %70 sürükle: önceki sayfaya dönmeli ve back sesi tetiklenmeli.
       await dragSlowly(
         tester,
         start: const Offset(40, 350),
@@ -201,6 +226,7 @@ void main() {
       );
       expect(controller.page, 0);
       expect(changes, [1, 0]);
+      expect(soundEvents, ['cancel', 'forward', 'back']);
       expect(find.text('Sayfa 1'), findsOneWidget);
 
       controller.dispose();

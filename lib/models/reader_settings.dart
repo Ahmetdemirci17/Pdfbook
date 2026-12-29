@@ -42,6 +42,7 @@ class ReaderSettings {
     this.nightLightIntensity = 0.45,
     this.autoNightLight = false,
     this.pageTurnMode = PageTurnMode.curl,
+    this.pageTurnSoundEnabled = true,
     this.brightness = 0.65,
     this.useSystemBrightness = true,
     this.extraDim = 0.0,
@@ -55,6 +56,7 @@ class ReaderSettings {
   final double nightLightIntensity;
   final bool autoNightLight;
   final PageTurnMode pageTurnMode;
+  final bool pageTurnSoundEnabled;
   final double brightness;
   final bool useSystemBrightness;
   final double extraDim;
@@ -84,6 +86,7 @@ class ReaderSettings {
     double? nightLightIntensity,
     bool? autoNightLight,
     PageTurnMode? pageTurnMode,
+    bool? pageTurnSoundEnabled,
     double? brightness,
     bool? useSystemBrightness,
     double? extraDim,
@@ -97,6 +100,7 @@ class ReaderSettings {
       nightLightIntensity: (nightLightIntensity ?? this.nightLightIntensity).clamp(0.0, 1.0),
       autoNightLight: autoNightLight ?? this.autoNightLight,
       pageTurnMode: pageTurnMode ?? this.pageTurnMode,
+      pageTurnSoundEnabled: pageTurnSoundEnabled ?? this.pageTurnSoundEnabled,
       brightness: (brightness ?? this.brightness).clamp(0.05, 1.0),
       useSystemBrightness: useSystemBrightness ?? this.useSystemBrightness,
       extraDim: (extraDim ?? this.extraDim).clamp(0.0, 0.65),
@@ -115,6 +119,7 @@ class ReaderSettings {
             other.nightLightIntensity == nightLightIntensity &&
             other.autoNightLight == autoNightLight &&
             other.pageTurnMode == pageTurnMode &&
+            other.pageTurnSoundEnabled == pageTurnSoundEnabled &&
             other.brightness == brightness &&
             other.useSystemBrightness == useSystemBrightness &&
             other.extraDim == extraDim &&
@@ -130,6 +135,7 @@ class ReaderSettings {
         nightLightIntensity,
         autoNightLight,
         pageTurnMode,
+        pageTurnSoundEnabled,
         brightness,
         useSystemBrightness,
         extraDim,

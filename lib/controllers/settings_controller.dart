@@ -13,6 +13,7 @@ class SettingsController extends ChangeNotifier {
   static const _kNightLightIntensity = 'night_light_intensity';
   static const _kAutoNightLight = 'auto_night_light';
   static const _kPageTurnMode = 'page_turn_mode';
+  static const _kPageTurnSoundEnabled = 'page_turn_sound_enabled';
   static const _kBrightness = 'reader_brightness';
   static const _kUseSystemBrightness = 'use_system_brightness';
   static const _kExtraDim = 'extra_dim';
@@ -52,6 +53,7 @@ class SettingsController extends ChangeNotifier {
       nightLightIntensity: (prefs.getDouble(_kNightLightIntensity) ?? 0.45).clamp(0.0, 1.0),
       autoNightLight: prefs.getBool(_kAutoNightLight) ?? false,
       pageTurnMode: readEnum(PageTurnMode.values, _kPageTurnMode, PageTurnMode.curl),
+      pageTurnSoundEnabled: prefs.getBool(_kPageTurnSoundEnabled) ?? true,
       brightness: (prefs.getDouble(_kBrightness) ?? 0.65).clamp(0.05, 1.0),
       useSystemBrightness: prefs.getBool(_kUseSystemBrightness) ?? true,
       extraDim: (prefs.getDouble(_kExtraDim) ?? 0.0).clamp(0.0, 0.65),
@@ -95,6 +97,12 @@ class SettingsController extends ChangeNotifier {
     _settings = _settings.copyWith(pageTurnMode: mode);
     notifyListeners();
     await _prefs.setString(_kPageTurnMode, mode.name);
+  }
+
+  Future<void> setPageTurnSoundEnabled(bool enabled) async {
+    _settings = _settings.copyWith(pageTurnSoundEnabled: enabled);
+    notifyListeners();
+    await _prefs.setBool(_kPageTurnSoundEnabled, enabled);
   }
 
   Future<void> setBrightness(double brightness) async {

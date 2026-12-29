@@ -264,6 +264,39 @@ class ReaderAppearanceSheet extends StatelessWidget {
                   const SizedBox(height: 12),
                   Row(
                     children: [
+                      Icon(
+                        s.pageTurnSoundEnabled
+                            ? Icons.volume_up_rounded
+                            : Icons.volume_off_rounded,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Sayfa çevirme sesi',
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                            Text(
+                              'Sayfa dönerken gerçekçi yaprak sesi çalar',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: s.pageTurnSoundEnabled,
+                        onChanged: settingsController.setPageTurnSoundEnabled,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
                       const Icon(Icons.screen_lock_portrait_rounded, size: 20),
                       const SizedBox(width: 10),
                       Expanded(

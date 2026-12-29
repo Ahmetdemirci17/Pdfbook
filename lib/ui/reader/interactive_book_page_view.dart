@@ -121,6 +121,8 @@ class InteractiveBookPageView extends StatefulWidget {
     this.controller,
     this.initialPage = 0,
     this.onPageChanged,
+    this.onTurnCommitted,
+    this.onTurnCancelled,
     this.pageColor,
     this.backColor,
     this.ink = 0.14,
@@ -135,6 +137,8 @@ class InteractiveBookPageView extends StatefulWidget {
   final InteractiveBookPageController? controller;
   final int initialPage;
   final ValueChanged<int>? onPageChanged;
+  final ValueChanged<bool>? onTurnCommitted;
+  final VoidCallback? onTurnCancelled;
   final Color? pageColor;
   final Color? backColor;
   final double ink;
@@ -372,6 +376,12 @@ class _InteractiveBookPageViewState extends State<InteractiveBookPageView>
     final startP = turn.progress;
     final targetP = commit ? 1.0 : 0.0;
     final distance = (targetP - startP).abs();
+
+    if (commit) {
+      widget.onTurnCommitted?.call(turn.forward);
+    } else if (startP > 0.04) {
+      widget.onTurnCancelled?.call();
+    }
 
     if (distance < 0.005) {
       _finishTurn(turn, commit: commit);

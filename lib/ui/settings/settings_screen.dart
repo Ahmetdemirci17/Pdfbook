@@ -182,6 +182,18 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const Divider(height: 1),
                     SwitchListTile(
+                      secondary: Icon(
+                        s.pageTurnSoundEnabled
+                            ? Icons.volume_up_rounded
+                            : Icons.volume_off_rounded,
+                      ),
+                      title: const Text('Sayfa Çevirme Sesi'),
+                      subtitle: const Text('Sayfa çevirirken yaprak sesi oynat'),
+                      value: s.pageTurnSoundEnabled,
+                      onChanged: settingsController.setPageTurnSoundEnabled,
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
                       secondary: const Icon(Icons.wb_twilight_rounded),
                       title: const Text('Otomatik Gece Işığı'),
                       subtitle: const Text('20:00 – 07:00 arası sıcak amber filtre'),
@@ -206,7 +218,7 @@ class SettingsScreen extends StatelessWidget {
                 child: ListTile(
                   leading: Icon(Icons.menu_book_rounded, color: colors.primary),
                   title: const Text('Pdfbook'),
-                  subtitle: const Text('Sürüm 2.0.0 • Tamamen çevrimdışı PDF kitap okuyucu'),
+                  subtitle: const Text('Sürüm 2.1.0 • Tamamen çevrimdışı PDF kitap okuyucu'),
                 ),
               ),
             ],

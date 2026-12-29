@@ -9,6 +9,7 @@ import '../../controllers/library_controller.dart';
 import '../../controllers/reader_controller.dart';
 import '../../controllers/reading_stats_controller.dart';
 import '../../controllers/settings_controller.dart';
+import '../../data/page_sound_service.dart';
 import '../../models/book.dart';
 import '../../models/reader_settings.dart';
 import '../../theme/app_theme.dart';
@@ -50,6 +51,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
   bool _brightnessOverridden = false;
   double _sliderValue = 1;
   bool _isScrubbing = false;
+  bool _suppressNextSlideSound = false;
   bool _goalCelebratedThisSession = false;
   bool _wasGoalCompletedOnOpen = false;
 
@@ -205,6 +207,20 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     unawaited(_applySystemUi());
   }
 
+  void _playTurnSound({required bool forward}) {
+    if (!widget.settingsController.settings.pageTurnSoundEnabled) return;
+    if (forward) {
+      PageSoundService.playTurnForward();
+    } else {
+      PageSoundService.playTurnBackward();
+    }
+  }
+
+  void _playCancelSound() {
+    if (!widget.settingsController.settings.pageTurnSoundEnabled) return;
+    PageSoundService.playTurnCancel();
+  }
+
   void _goNextPage() {
     if (_readerController.currentPage >= _readerController.totalPages) return;
     final mode = widget.settingsController.settings.pageTurnMode;
@@ -218,6 +234,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
         ),
       );
     } else if (mode == PageTurnMode.fade) {
+      _playTurnSound(forward: true);
       _readerController.setCurrentPage(
         _readerController.currentPage + 1,
         prefetchWidth: _prefetchWidth,
@@ -238,6 +255,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
         ),
       );
     } else if (mode == PageTurnMode.fade) {
+      _playTurnSound(forward: false);
       _readerController.setCurrentPage(
         _readerController.currentPage - 1,
         prefetchWidth: _prefetchWidth,
@@ -259,6 +277,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     if (mode == PageTurnMode.curl) {
       _curlController.jumpToPage(index);
     } else if (mode == PageTurnMode.slide && _slideController.hasClients) {
+      _suppressNextSlideSound = true;
       _slideController.jumpToPage(index);
     } else if (mode == PageTurnMode.verticalScroll && _verticalController.hasClients) {
       final maxScroll = _verticalController.position.maxScrollExtent;
@@ -483,6 +502,8 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
           ink: spec.isDark ? 0.08 : 0.14,
           shadow: spec.isDark ? 0.45 : 0.9,
           enableGestures: !_isZoomed,
+          onTurnCommitted: (forward) => _playTurnSound(forward: forward),
+          onTurnCancelled: _playCancelSound,
           onPageChanged: (index) {
             _readerController.setCurrentPage(index + 1, prefetchWidth: _prefetchWidth);
           },
@@ -497,7 +518,14 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
               ? const NeverScrollableScrollPhysics()
               : const BouncingScrollPhysics(),
           onPageChanged: (index) {
-            _readerController.setCurrentPage(index + 1, prefetchWidth: _prefetchWidth);
+            final previous = _readerController.currentPage;
+            final next = index + 1;
+            if (_suppressNextSlideSound) {
+              _suppressNextSlideSound = false;
+            } else if (next != previous) {
+              _playTurnSound(forward: next > previous);
+            }
+            _readerController.setCurrentPage(next, prefetchWidth: _prefetchWidth);
           },
           itemBuilder: (_, index) => buildPage(index),
         );

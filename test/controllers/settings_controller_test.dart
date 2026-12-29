@@ -12,6 +12,7 @@ void main() {
 
     expect(controller.themeMode, ThemeMode.system);
     expect(controller.settings.pageTurnMode, PageTurnMode.curl);
+    expect(controller.settings.pageTurnSoundEnabled, isTrue);
     expect(controller.settings.colorMode, ReadingColorMode.day);
     expect(controller.settings.dailyPageGoal, 20);
 
@@ -21,6 +22,7 @@ void main() {
     await controller.setNightLightIntensity(0.75);
     await controller.setAutoNightLight(true);
     await controller.setPageTurnMode(PageTurnMode.slide);
+    await controller.setPageTurnSoundEnabled(false);
     await controller.setBrightness(0.35);
     await controller.setExtraDim(0.2);
     await controller.setKeepScreenOn(false);
@@ -33,6 +35,7 @@ void main() {
     expect(reloaded.settings.nightLightIntensity, closeTo(0.75, 0.001));
     expect(reloaded.settings.autoNightLight, isTrue);
     expect(reloaded.settings.pageTurnMode, PageTurnMode.slide);
+    expect(reloaded.settings.pageTurnSoundEnabled, isFalse);
     expect(reloaded.settings.useSystemBrightness, isFalse);
     expect(reloaded.settings.brightness, closeTo(0.35, 0.001));
     expect(reloaded.settings.extraDim, closeTo(0.2, 0.001));
