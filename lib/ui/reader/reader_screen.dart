@@ -63,6 +63,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
       book: widget.book,
       libraryController: widget.libraryController,
       statsController: widget.statsController,
+      minPageReadSeconds: widget.settingsController.settings.minPageReadSeconds,
     );
     _sliderValue = widget.book.clampedPage.toDouble();
     final initialIndex = (widget.book.clampedPage - 1).clamp(0, 999999);
@@ -101,7 +102,6 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
         SnackBar(
           content: Text('Harika! Günlük $goal sayfa hedefine ulaştın.'),
           behavior: SnackBarBehavior.floating,
-          backgroundColor: AppTheme.successColor(Theme.of(context).brightness),
         ),
       );
     }
@@ -109,7 +109,9 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
   }
 
   void _onSettingsChanged() {
-    final mode = widget.settingsController.settings.pageTurnMode;
+    final s = widget.settingsController.settings;
+    _readerController.updateMinPageReadSeconds(s.minPageReadSeconds);
+    final mode = s.pageTurnMode;
     if (mode != _lastTurnMode) {
       _lastTurnMode = mode;
       final index = (_readerController.currentPage - 1).clamp(0, _maxIndex);
@@ -638,7 +640,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
                         tooltip: 'Yer İmi',
                         icon: Icon(
                           isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                          color: isBookmarked ? Theme.of(context).colorScheme.primary : spec.hudForeground,
+                          color: spec.hudForeground,
                         ),
                         onPressed: () => unawaited(_readerController.toggleBookmarkOnCurrentPage()),
                       ),
@@ -745,17 +747,27 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
                         ),
                         Expanded(
                           child: total > 1
-                              ? Slider(
-                                  value: _sliderValue.clamp(1.0, total.toDouble()),
-                                  min: 1.0,
-                                  max: total.toDouble(),
-                                  divisions: total > 1 ? total - 1 : null,
-                                  onChangeStart: (_) => setState(() => _isScrubbing = true),
-                                  onChanged: (v) => setState(() => _sliderValue = v),
-                                  onChangeEnd: (v) {
-                                    setState(() => _isScrubbing = false);
-                                    _jumpToPage(v.round());
-                                  },
+                              ? SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    activeTrackColor: spec.hudForeground,
+                                    inactiveTrackColor:
+                                        spec.hudForeground.withValues(alpha: 0.22),
+                                    thumbColor: spec.hudForeground,
+                                    overlayColor:
+                                        spec.hudForeground.withValues(alpha: 0.14),
+                                  ),
+                                  child: Slider(
+                                    value: _sliderValue.clamp(1.0, total.toDouble()),
+                                    min: 1.0,
+                                    max: total.toDouble(),
+                                    divisions: total > 1 ? total - 1 : null,
+                                    onChangeStart: (_) => setState(() => _isScrubbing = true),
+                                    onChanged: (v) => setState(() => _sliderValue = v),
+                                    onChangeEnd: (v) {
+                                      setState(() => _isScrubbing = false);
+                                      _jumpToPage(v.round());
+                                    },
+                                  ),
                                 )
                               : const SizedBox.shrink(),
                         ),
@@ -825,7 +837,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
                             child: Icon(
                               Icons.wb_twilight_rounded,
                               size: 16,
-                              color: Theme.of(context).colorScheme.primary,
+                              color: spec.hudForeground,
                             ),
                           ),
                         Text(

@@ -2,7 +2,7 @@
 enum AppThemeMode {
   system('Sistem'),
   light('Açık'),
-  dark('Karanlık');
+  dark('Siyah');
 
   const AppThemeMode(this.label);
   final String label;
@@ -36,7 +36,7 @@ enum PageTurnMode {
 /// Kullanıcı tema, okuma ışığı ve animasyon tercihlerini tutar.
 class ReaderSettings {
   const ReaderSettings({
-    this.appThemeMode = AppThemeMode.system,
+    this.appThemeMode = AppThemeMode.dark,
     this.colorMode = ReadingColorMode.day,
     this.nightLightEnabled = false,
     this.nightLightIntensity = 0.45,
@@ -48,6 +48,7 @@ class ReaderSettings {
     this.extraDim = 0.0,
     this.keepScreenOn = true,
     this.dailyPageGoal = 20,
+    this.minPageReadSeconds = 10,
   });
 
   final AppThemeMode appThemeMode;
@@ -62,6 +63,7 @@ class ReaderSettings {
   final double extraDim;
   final bool keepScreenOn;
   final int dailyPageGoal;
+  final int minPageReadSeconds;
 
   /// Akşam 20:00 ile sabah 07:00 arası gece ışığı zaman aralığı.
   static bool isNightTime(DateTime now) {
@@ -92,6 +94,7 @@ class ReaderSettings {
     double? extraDim,
     bool? keepScreenOn,
     int? dailyPageGoal,
+    int? minPageReadSeconds,
   }) {
     return ReaderSettings(
       appThemeMode: appThemeMode ?? this.appThemeMode,
@@ -106,6 +109,7 @@ class ReaderSettings {
       extraDim: (extraDim ?? this.extraDim).clamp(0.0, 0.65),
       keepScreenOn: keepScreenOn ?? this.keepScreenOn,
       dailyPageGoal: (dailyPageGoal ?? this.dailyPageGoal).clamp(5, 200),
+      minPageReadSeconds: (minPageReadSeconds ?? this.minPageReadSeconds).clamp(5, 30),
     );
   }
 
@@ -124,7 +128,8 @@ class ReaderSettings {
             other.useSystemBrightness == useSystemBrightness &&
             other.extraDim == extraDim &&
             other.keepScreenOn == keepScreenOn &&
-            other.dailyPageGoal == dailyPageGoal);
+            other.dailyPageGoal == dailyPageGoal &&
+            other.minPageReadSeconds == minPageReadSeconds);
   }
 
   @override
@@ -141,5 +146,6 @@ class ReaderSettings {
         extraDim,
         keepScreenOn,
         dailyPageGoal,
+        minPageReadSeconds,
       );
 }

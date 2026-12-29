@@ -146,10 +146,20 @@ void main() {
     );
     expect(find.text('En Uzun Seri'), findsOneWidget);
 
-    // Ayarlar sekmesi: Sayfa Çevirme Sesi aç/kapa
+    // Ayarlar sekmesi: Sayfa Sayma Hassasiyeti & Sayfa Çevirme Sesi
     await tester.tap(find.text('Ayarlar'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).last, const Offset(0, -350));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -320));
+    await tester.pumpAndSettle();
+
+    final dwellOption = find.text('Derin · 15 sn');
+    await tester.ensureVisible(dwellOption);
+    await tester.pumpAndSettle();
+    await tester.tap(dwellOption);
+    await tester.pumpAndSettle();
+    expect(settings.settings.minPageReadSeconds, 15);
+
+    await tester.drag(find.byType(ListView).last, const Offset(0, -250));
     await tester.pumpAndSettle();
     final settingsSoundFinder = find.text('Sayfa Çevirme Sesi');
     await tester.ensureVisible(settingsSoundFinder);

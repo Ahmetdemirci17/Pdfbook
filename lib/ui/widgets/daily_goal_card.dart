@@ -24,10 +24,10 @@ class DailyGoalCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final brightness = theme.brightness;
-    final successColor = AppTheme.successColor(brightness);
-    final ringColor = summary.isGoalCompleted ? successColor : colors.primary;
+    final ringColor = colors.primary;
     final trackColor = AppTheme.secondarySurface(brightness);
     final borderColor = AppTheme.subtleBorder(brightness);
+    final hasStreak = summary.currentStreakDays > 0;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -41,40 +41,39 @@ class DailyGoalCard extends StatelessWidget {
                 Text(
                   'GÜNLÜK SAYFA HEDEFİ',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.primary,
+                    color: colors.onSurfaceVariant,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.7,
+                    letterSpacing: 1.1,
                   ),
                 ),
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: summary.currentStreakDays > 0
-                        ? colors.primaryContainer
-                        : trackColor,
+                    color: hasStreak ? colors.primary : trackColor,
                     borderRadius: BorderRadius.circular(999),
+                    border: hasStreak ? null : Border.all(color: borderColor, width: 1),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        summary.currentStreakDays > 0
+                        hasStreak
                             ? Icons.local_fire_department_rounded
                             : Icons.bolt_outlined,
                         size: 14,
-                        color: summary.currentStreakDays > 0
-                            ? colors.primary
+                        color: hasStreak
+                            ? colors.onPrimary
                             : colors.onSurfaceVariant,
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        summary.currentStreakDays > 0
+                        hasStreak
                             ? '${summary.currentStreakDays} gün seri'
                             : 'Seri başlat',
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: summary.currentStreakDays > 0
-                              ? colors.primary
+                          color: hasStreak
+                              ? colors.onPrimary
                               : colors.onSurfaceVariant,
                           fontWeight: FontWeight.w700,
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -104,10 +103,18 @@ class DailyGoalCard extends StatelessWidget {
                         ),
                         child: Center(
                           child: summary.isGoalCompleted
-                              ? Icon(
-                                  Icons.check_rounded,
-                                  color: successColor,
-                                  size: 32,
+                              ? Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: colors.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.check_rounded,
+                                    color: colors.onPrimary,
+                                    size: 26,
+                                  ),
                                 )
                               : Text(
                                   '%${(value * 100).round()}',
@@ -135,6 +142,7 @@ class DailyGoalCard extends StatelessWidget {
                               text: '${summary.todayPages}',
                               style: theme.textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.w800,
+                                color: colors.onSurface,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
                                 ],
@@ -160,10 +168,10 @@ class DailyGoalCard extends StatelessWidget {
                             : 'Hedefe ${summary.remainingPagesForGoal} sayfa kaldı • Bugün ${formatMinutesShort(summary.todaySeconds)}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: summary.isGoalCompleted
-                              ? successColor
+                              ? colors.onSurface
                               : colors.onSurfaceVariant,
                           fontWeight: summary.isGoalCompleted
-                              ? FontWeight.w600
+                              ? FontWeight.w700
                               : FontWeight.w400,
                         ),
                       ),
@@ -208,27 +216,30 @@ class DailyGoalCard extends StatelessWidget {
                         width: 30,
                         height: 30,
                         decoration: BoxDecoration(
-                          color: met
-                              ? successColor
-                              : (partial ? colors.primaryContainer : trackColor),
+                          color: met ? colors.primary : trackColor,
                           shape: BoxShape.circle,
-                          border: isToday && !met
-                              ? Border.all(color: colors.primary, width: 1.5)
-                              : null,
+                          border: met
+                              ? null
+                              : Border.all(
+                                  color: isToday
+                                      ? colors.primary
+                                      : (partial ? colors.outline : borderColor),
+                                  width: isToday ? 1.6 : 1,
+                                ),
                         ),
                         child: Center(
                           child: met
-                              ? const Icon(
+                              ? Icon(
                                   Icons.check_rounded,
                                   size: 16,
-                                  color: Colors.white,
+                                  color: colors.onPrimary,
                                 )
                               : Text(
                                   partial ? '${stat.pagesRead}' : '·',
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
                                     color: partial
-                                        ? colors.primary
+                                        ? colors.onSurface
                                         : colors.onSurfaceVariant,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
@@ -241,8 +252,8 @@ class DailyGoalCard extends StatelessWidget {
                       Text(
                         isToday ? 'Bugün' : shortTurkishWeekday(stat.date),
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: isToday ? colors.primary : colors.onSurfaceVariant,
-                          fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                          color: isToday ? colors.onSurface : colors.onSurfaceVariant,
+                          fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
                           fontSize: 11,
                         ),
                       ),

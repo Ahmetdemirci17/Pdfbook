@@ -26,9 +26,12 @@ class ReadingStatsController extends ChangeNotifier {
   final bool _persistToDb;
 
   final Map<String, DailyReadingStat> _statsByDate = <String, DailyReadingStat>{};
+  final Map<String, Set<int>> _countedPagesByDateBook = <String, Set<int>>{};
   bool _isLoading = false;
 
   bool get isLoading => _isLoading;
+
+  String _dateBookKey(String dateKey, int bookId) => '$dateKey::$bookId';
 
   List<DailyReadingStat> get allStats {
     final items = _statsByDate.values.toList()
@@ -56,6 +59,61 @@ class ReadingStatsController extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Belirtilen kitap için bugün (veya verilen günde) okunmuş sayılan tekil sayfaları döner.
+  Future<Set<int>> getCountedPagesForBook({
+    required int bookId,
+    DateTime? at,
+  }) async {
+    final dateKey = DailyReadingStat.formatDateKey(at ?? _clock());
+    final cacheKey = _dateBookKey(dateKey, bookId);
+    final cached = _countedPagesByDateBook.putIfAbsent(cacheKey, () => <int>{});
+    if (_persistToDb) {
+      final persisted = await _db.getCountedPagesForBookOnDate(
+        bookId: bookId,
+        dateKey: dateKey,
+      );
+      cached.addAll(persisted);
+    }
+    return Set<int>.unmodifiable(cached);
+  }
+
+  /// Kalış süresi eşiğini aşan bir sayfayı aynı gün ve kitap için yalnızca 1 kez kaydeder.
+  Future<bool> recordQualifiedPage({
+    required int bookId,
+    required int pageNumber,
+    DateTime? at,
+  }) async {
+    if (pageNumber <= 0) return false;
+    final now = at ?? _clock();
+    final dateKey = DailyReadingStat.formatDateKey(now);
+    final cacheKey = _dateBookKey(dateKey, bookId);
+    final set = _countedPagesByDateBook.putIfAbsent(cacheKey, () => <int>{});
+    if (set.contains(pageNumber)) return false;
+
+    if (_persistToDb) {
+      final inserted = await _db.recordQualifiedPageRead(
+        dateKey: dateKey,
+        bookId: bookId,
+        pageNumber: pageNumber,
+        timestamp: now,
+      );
+      set.add(pageNumber);
+      if (!inserted) return false;
+    } else {
+      set.add(pageNumber);
+    }
+
+    final existing = _statsByDate[dateKey];
+    _statsByDate[dateKey] = DailyReadingStat(
+      dateKey: dateKey,
+      readingSeconds: existing?.readingSeconds ?? 0,
+      pagesRead: (existing?.pagesRead ?? 0) + 1,
+      updatedAt: now,
+    );
+    notifyListeners();
+    return true;
   }
 
   /// Belirtilen güne (varsayılan: bugün) okuma süresi ve benzersiz sayfa ekler.

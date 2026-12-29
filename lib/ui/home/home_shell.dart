@@ -192,22 +192,29 @@ class _HomeShellState extends State<HomeShell> {
               listenable: widget.libraryController,
               builder: (context, _) {
                 final importing = widget.libraryController.isImporting;
+                final colors = Theme.of(context).colorScheme;
                 return FloatingActionButton.extended(
                   onPressed: importing ? null : _handleImportPdf,
-                  elevation: 2,
-                  highlightElevation: 4,
+                  elevation: 1,
+                  highlightElevation: 3,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(16),
                     side: BorderSide.none,
                   ),
                   icon: importing
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colors.onPrimary,
+                          ),
                         )
                       : const Icon(Icons.add_rounded),
-                  label: Text(importing ? 'Ekleniyor…' : 'PDF Ekle'),
+                  label: Text(
+                    importing ? 'Ekleniyor…' : 'PDF Ekle',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 );
               },
             )

@@ -122,6 +122,14 @@ class _DailyGoalSheetState extends State<DailyGoalSheet> {
                   label: Text('$preset syf'),
                   selected: selected,
                   showCheckmark: false,
+                  selectedColor: colors.primary,
+                  labelStyle: TextStyle(
+                    color: selected ? colors.onPrimary : colors.onSurface,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                  side: selected
+                      ? BorderSide.none
+                      : BorderSide(color: colors.outlineVariant),
                   onSelected: (_) => setState(() => _goal = preset),
                 );
               }).toList(),

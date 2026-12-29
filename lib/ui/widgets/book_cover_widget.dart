@@ -2,28 +2,73 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-class _HardcoverPalette {
-  const _HardcoverPalette({
+class _MonochromeCoverPalette {
+  const _MonochromeCoverPalette({
     required this.background,
+    required this.foreground,
     required this.accent,
+    required this.border,
   });
 
   final Color background;
+  final Color foreground;
   final Color accent;
+  final Color border;
 }
 
-const List<_HardcoverPalette> _literaryPalettes = [
-  _HardcoverPalette(background: Color(0xFF2C4A3E), accent: Color(0xFFD8B476)), // Orman Yeşili
-  _HardcoverPalette(background: Color(0xFF6E2E3A), accent: Color(0xFFF2C9A0)), // Bordo
-  _HardcoverPalette(background: Color(0xFF263653), accent: Color(0xFFE5B887)), // Gece Laciverti
-  _HardcoverPalette(background: Color(0xFF8D472B), accent: Color(0xFFF6DFC4)), // Terakota
-  _HardcoverPalette(background: Color(0xFF244F5A), accent: Color(0xFFDDE3C2)), // Petrol Mavisi
-  _HardcoverPalette(background: Color(0xFF7A5624), accent: Color(0xFFF3DAB0)), // Hardal Bronz
-  _HardcoverPalette(background: Color(0xFF4A314D), accent: Color(0xFFE5C4D4)), // Mürdüm
-  _HardcoverPalette(background: Color(0xFF465637), accent: Color(0xFFE8D7A7)), // Zeytin
+/// 8 özgün İsviçre editoryal monokrom (siyah / grafit / mat gümüş-beyaz) cilt tasarımı.
+const List<_MonochromeCoverPalette> _monochromePalettes = [
+  _MonochromeCoverPalette(
+    background: Color(0xFF0E0E12),
+    foreground: Color(0xFFE2E2E8),
+    accent: Color(0xFF9A9AA8),
+    border: Color(0xFF32323C),
+  ), // Mat Obsidyen
+  _MonochromeCoverPalette(
+    background: Color(0xFFE0E0E6),
+    foreground: Color(0xFF101014),
+    accent: Color(0xFF3A3A44),
+    border: Color(0xFFB4B4C0),
+  ), // Mat Galeri Kâğıdı
+  _MonochromeCoverPalette(
+    background: Color(0xFF1B1B21),
+    foreground: Color(0xFFDFDFE6),
+    accent: Color(0xFFA8A8B4),
+    border: Color(0xFF3D3D48),
+  ), // Grafit Keten
+  _MonochromeCoverPalette(
+    background: Color(0xFFD2D2DA),
+    foreground: Color(0xFF0E0E12),
+    accent: Color(0xFF2E2E36),
+    border: Color(0xFFA4A4B0),
+  ), // Gümüş Baskı
+  _MonochromeCoverPalette(
+    background: Color(0xFF25252D),
+    foreground: Color(0xFFE4E4EA),
+    accent: Color(0xFFB2B2BE),
+    border: Color(0xFF474754),
+  ), // Karbon Taş
+  _MonochromeCoverPalette(
+    background: Color(0xFF09090C),
+    foreground: Color(0xFFDCDCE4),
+    accent: Color(0xFF8C8C9A),
+    border: Color(0xFF383844),
+  ), // Saf Mürekkep
+  _MonochromeCoverPalette(
+    background: Color(0xFFC8C8D2),
+    foreground: Color(0xFF101014),
+    accent: Color(0xFF32323C),
+    border: Color(0xFF9A9AA8),
+  ), // Alüminyum Mat
+  _MonochromeCoverPalette(
+    background: Color(0xFF141419),
+    foreground: Color(0xFFDDDDE4),
+    accent: Color(0xFFA0A0AE),
+    border: Color(0xFF343440),
+  ), // Kömür Cilt
 ];
 
-/// Gerçek PDF kapağı veya kitap adına göre deterministik edebi cilt kapağı üretir.
+/// Gerçek PDF kapağı veya kitap adına göre deterministik monokrom editoryal cilt kapağı üretir.
 class BookCoverWidget extends StatelessWidget {
   const BookCoverWidget({
     super.key,
@@ -33,7 +78,7 @@ class BookCoverWidget extends StatelessWidget {
     this.width,
     this.height,
     this.progress,
-    this.borderRadius = 14,
+    this.borderRadius = 12,
   });
 
   final String title;
@@ -44,12 +89,12 @@ class BookCoverWidget extends StatelessWidget {
   final double? progress;
   final double borderRadius;
 
-  static _HardcoverPalette _paletteFor(String title) {
+  static _MonochromeCoverPalette _paletteFor(String title) {
     var hash = 0;
     for (final unit in title.codeUnits) {
       hash = (hash * 31 + unit) & 0x7fffffff;
     }
-    return _literaryPalettes[hash % _literaryPalettes.length];
+    return _monochromePalettes[hash % _monochromePalettes.length];
   }
 
   @override
@@ -57,6 +102,7 @@ class BookCoverWidget extends StatelessWidget {
     final path = coverPath;
     final hasFile = path != null && path.isNotEmpty && File(path).existsSync();
     final palette = _paletteFor(title);
+    final colors = Theme.of(context).colorScheme;
 
     return Container(
       width: width,
@@ -64,13 +110,10 @@ class BookCoverWidget extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.background,
         borderRadius: BorderRadius.circular(borderRadius),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.16),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        border: Border.all(
+          color: hasFile ? colors.outlineVariant : palette.border,
+          width: 1,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -80,30 +123,30 @@ class BookCoverWidget extends StatelessWidget {
             Image.file(
               File(path),
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _LiteraryHardcover(
+              errorBuilder: (_, _, _) => _MonochromeHardcover(
                 title: title,
                 author: author,
                 palette: palette,
               ),
             )
           else
-            _LiteraryHardcover(
+            _MonochromeHardcover(
               title: title,
               author: author,
               palette: palette,
             ),
-          // Sol kenarda gerçekçi kitap sırtı ışığı ve kıvrımı
+          // Sol kenarda ince mimari kitap sırtı çizgisi
           Positioned(
             left: 0,
             top: 0,
             bottom: 0,
-            width: 14,
+            width: 12,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
                     Colors.black.withValues(alpha: 0.30),
-                    Colors.white.withValues(alpha: 0.12),
+                    Colors.white.withValues(alpha: 0.10),
                     Colors.black.withValues(alpha: 0.08),
                     Colors.transparent,
                   ],
@@ -118,12 +161,14 @@ class BookCoverWidget extends StatelessWidget {
               right: 0,
               bottom: 0,
               child: Container(
-                height: 4,
-                color: Colors.black.withValues(alpha: 0.25),
+                height: 3.5,
+                color: Colors.black.withValues(alpha: 0.28),
                 alignment: Alignment.centerLeft,
                 child: FractionallySizedBox(
                   widthFactor: progress!.clamp(0.0, 1.0),
-                  child: Container(color: hasFile ? Theme.of(context).colorScheme.primary : palette.accent),
+                  child: Container(
+                    color: hasFile ? colors.primary : palette.foreground,
+                  ),
                 ),
               ),
             ),
@@ -133,8 +178,8 @@ class BookCoverWidget extends StatelessWidget {
   }
 }
 
-class _LiteraryHardcover extends StatelessWidget {
-  const _LiteraryHardcover({
+class _MonochromeHardcover extends StatelessWidget {
+  const _MonochromeHardcover({
     required this.title,
     required this.author,
     required this.palette,
@@ -142,7 +187,7 @@ class _LiteraryHardcover extends StatelessWidget {
 
   final String title;
   final String author;
-  final _HardcoverPalette palette;
+  final _MonochromeCoverPalette palette;
 
   @override
   Widget build(BuildContext context) {
@@ -152,9 +197,9 @@ class _LiteraryHardcover extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color.lerp(palette.background, Colors.white, 0.08)!,
+            Color.lerp(palette.background, Colors.white, 0.04)!,
             palette.background,
-            Color.lerp(palette.background, Colors.black, 0.16)!,
+            Color.lerp(palette.background, Colors.black, 0.09)!,
           ],
         ),
       ),
@@ -169,8 +214,8 @@ class _LiteraryHardcover extends StatelessWidget {
             return Center(
               child: Icon(
                 Icons.menu_book_rounded,
-                size: 22,
-                color: palette.accent.withValues(alpha: 0.92),
+                size: 20,
+                color: palette.foreground.withValues(alpha: 0.9),
               ),
             );
           }
@@ -181,9 +226,9 @@ class _LiteraryHardcover extends StatelessWidget {
               padding: const EdgeInsets.all(8),
               decoration: showFrame
                   ? BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(6),
                       border: Border.all(
-                        color: palette.accent.withValues(alpha: 0.34),
+                        color: palette.accent.withValues(alpha: 0.38),
                         width: 1,
                       ),
                     )
@@ -198,12 +243,9 @@ class _LiteraryHardcover extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 22,
+                          width: 20,
                           height: 2,
-                          decoration: BoxDecoration(
-                            color: palette.accent.withValues(alpha: 0.8),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
+                          color: palette.foreground.withValues(alpha: 0.85),
                         ),
                         const SizedBox(height: 8),
                         Flexible(
@@ -211,8 +253,8 @@ class _LiteraryHardcover extends StatelessWidget {
                             title,
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFFFAF6F0),
+                            style: TextStyle(
+                              color: palette.foreground,
                               fontFamily: 'serif',
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
@@ -229,7 +271,7 @@ class _LiteraryHardcover extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: palette.accent.withValues(alpha: 0.88),
+                        color: palette.accent,
                         fontSize: 10.5,
                         fontWeight: FontWeight.w600,
                       ),
@@ -240,7 +282,7 @@ class _LiteraryHardcover extends StatelessWidget {
                       child: Icon(
                         Icons.auto_stories_rounded,
                         size: 14,
-                        color: palette.accent.withValues(alpha: 0.7),
+                        color: palette.accent.withValues(alpha: 0.8),
                       ),
                     ),
                 ],

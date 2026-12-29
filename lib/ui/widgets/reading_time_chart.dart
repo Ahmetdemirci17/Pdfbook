@@ -220,7 +220,7 @@ class _ReadingTimeChartCardState extends State<ReadingTimeChartCard> {
                             ? 'Hedef ${widget.summary.dailyPageGoal}'
                             : 'Ort.',
                         activeColor: colors.primary,
-                        inactiveColor: colors.primaryContainer,
+                        inactiveColor: AppTheme.chartInactiveBar(brightness),
                         gridColor: borderColor,
                         referenceColor: goldColor,
                         labelColor: colors.onSurfaceVariant,
@@ -258,14 +258,14 @@ class _RangeButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: selected ? (theme.cardTheme.color ?? colors.surface) : Colors.transparent,
+          color: selected ? colors.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: selected ? colors.onSurface : colors.onSurfaceVariant,
+            fontWeight: FontWeight.w800,
+            color: selected ? colors.onPrimary : colors.onSurfaceVariant,
           ),
         ),
       ),

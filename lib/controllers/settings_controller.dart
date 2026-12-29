@@ -19,6 +19,7 @@ class SettingsController extends ChangeNotifier {
   static const _kExtraDim = 'extra_dim';
   static const _kKeepScreenOn = 'keep_screen_on';
   static const _kDailyPageGoal = 'daily_page_goal';
+  static const _kMinPageReadSeconds = 'min_page_read_seconds';
 
   final SharedPreferences _prefs;
   ReaderSettings _settings;
@@ -47,7 +48,7 @@ class SettingsController extends ChangeNotifier {
     }
 
     return ReaderSettings(
-      appThemeMode: readEnum(AppThemeMode.values, _kAppTheme, AppThemeMode.system),
+      appThemeMode: readEnum(AppThemeMode.values, _kAppTheme, AppThemeMode.dark),
       colorMode: readEnum(ReadingColorMode.values, _kColorMode, ReadingColorMode.day),
       nightLightEnabled: prefs.getBool(_kNightLightEnabled) ?? false,
       nightLightIntensity: (prefs.getDouble(_kNightLightIntensity) ?? 0.45).clamp(0.0, 1.0),
@@ -59,6 +60,7 @@ class SettingsController extends ChangeNotifier {
       extraDim: (prefs.getDouble(_kExtraDim) ?? 0.0).clamp(0.0, 0.65),
       keepScreenOn: prefs.getBool(_kKeepScreenOn) ?? true,
       dailyPageGoal: (prefs.getInt(_kDailyPageGoal) ?? 20).clamp(5, 200),
+      minPageReadSeconds: (prefs.getInt(_kMinPageReadSeconds) ?? 10).clamp(5, 30),
     );
   }
 
@@ -137,5 +139,12 @@ class SettingsController extends ChangeNotifier {
     _settings = _settings.copyWith(dailyPageGoal: clamped);
     notifyListeners();
     await _prefs.setInt(_kDailyPageGoal, clamped);
+  }
+
+  Future<void> setMinPageReadSeconds(int seconds) async {
+    final clamped = seconds.clamp(5, 30);
+    _settings = _settings.copyWith(minPageReadSeconds: clamped);
+    notifyListeners();
+    await _prefs.setInt(_kMinPageReadSeconds, clamped);
   }
 }

@@ -11,7 +11,7 @@ class DatabaseHelper {
 
   static final DatabaseHelper instance = DatabaseHelper();
   static const String _dbName = 'pdfbook_library.db';
-  static const int _dbVersion = 2;
+  static const int _dbVersion = 3;
 
   Database? _database;
 
@@ -71,11 +71,15 @@ class DatabaseHelper {
     ''');
 
     await _createDailyStatsTable(db);
+    await _createDailyReadPagesTable(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       await _createDailyStatsTable(db);
+    }
+    if (oldVersion < 3) {
+      await _createDailyReadPagesTable(db);
     }
   }
 
@@ -86,6 +90,19 @@ class DatabaseHelper {
         reading_seconds INTEGER NOT NULL DEFAULT 0,
         pages_read INTEGER NOT NULL DEFAULT 0,
         updated_at INTEGER NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _createDailyReadPagesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS daily_read_pages (
+        date_key TEXT NOT NULL,
+        book_id INTEGER NOT NULL,
+        page_number INTEGER NOT NULL,
+        counted_at INTEGER NOT NULL,
+        PRIMARY KEY (date_key, book_id, page_number),
+        FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
       )
     ''');
   }
@@ -235,6 +252,86 @@ class DatabaseHelper {
       orderBy: 'date_key ASC',
     );
     return rows.map(DailyReadingStat.fromMap).toList();
+  }
+
+  /// Belirtilen kitap için belirli günde okunmuş sayılan tekil sayfa numaralarını döner.
+  Future<Set<int>> getCountedPagesForBookOnDate({
+    required int bookId,
+    required String dateKey,
+  }) async {
+    final db = await database;
+    final rows = await db.query(
+      'daily_read_pages',
+      columns: ['page_number'],
+      where: 'date_key = ? AND book_id = ?',
+      whereArgs: [dateKey, bookId],
+    );
+    return rows.map((row) => row['page_number'] as int).toSet();
+  }
+
+  /// Bir sayfa aktif kalış eşiğini geçtiğinde aynı gün içinde en fazla 1 kez kaydeder.
+  /// Yeni sayfa eklendiyse `true`, bugün zaten sayıldıysa `false` döner.
+  Future<bool> recordQualifiedPageRead({
+    required String dateKey,
+    required int bookId,
+    required int pageNumber,
+    DateTime? timestamp,
+  }) async {
+    final db = await database;
+    final now = timestamp ?? DateTime.now();
+
+    return db.transaction((txn) async {
+      final already = await txn.query(
+        'daily_read_pages',
+        columns: ['page_number'],
+        where: 'date_key = ? AND book_id = ? AND page_number = ?',
+        whereArgs: [dateKey, bookId, pageNumber],
+        limit: 1,
+      );
+      if (already.isNotEmpty) {
+        return false;
+      }
+
+      await txn.insert(
+        'daily_read_pages',
+        <String, Object?>{
+          'date_key': dateKey,
+          'book_id': bookId,
+          'page_number': pageNumber,
+          'counted_at': now.millisecondsSinceEpoch,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+
+      final existing = await txn.query(
+        'daily_reading_stats',
+        where: 'date_key = ?',
+        whereArgs: [dateKey],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) {
+        final prev = DailyReadingStat.fromMap(existing.first);
+        final updated = prev.copyWith(
+          pagesRead: prev.pagesRead + 1,
+          updatedAt: now,
+        );
+        await txn.update(
+          'daily_reading_stats',
+          updated.toMap(),
+          where: 'date_key = ?',
+          whereArgs: [dateKey],
+        );
+      } else {
+        final created = DailyReadingStat(
+          dateKey: dateKey,
+          readingSeconds: 0,
+          pagesRead: 1,
+          updatedAt: now,
+        );
+        await txn.insert('daily_reading_stats', created.toMap());
+      }
+      return true;
+    });
   }
 
   Future<void> close() async {

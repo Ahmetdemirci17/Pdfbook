@@ -89,9 +89,16 @@ class HomeDashboardScreen extends StatelessWidget {
                               ],
                             ),
                           ),
-                          IconButton.filledTonal(
+                          IconButton(
                             tooltip: 'Kitaplıkta Ara',
                             onPressed: onGoToLibrary,
+                            style: IconButton.styleFrom(
+                              backgroundColor: theme.cardTheme.color,
+                              side: BorderSide(color: colors.outlineVariant, width: 1),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
                             icon: const Icon(Icons.search_rounded),
                           ),
                         ],
@@ -192,15 +199,16 @@ class _WelcomeHeroCard extends StatelessWidget {
         child: Column(
           children: [
             Container(
-              width: 72,
-              height: 72,
+              width: 68,
+              height: 68,
               decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                borderRadius: BorderRadius.circular(22),
+                color: colors.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: colors.outlineVariant, width: 1),
               ),
               child: Icon(
                 Icons.menu_book_rounded,
-                size: 36,
+                size: 32,
                 color: colors.primary,
               ),
             ),
@@ -255,7 +263,7 @@ class _HeroContinueCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -276,9 +284,9 @@ class _HeroContinueCard extends StatelessWidget {
                     Text(
                       book.isFinished ? 'TEKRAR OKU' : 'OKUMAYA DEVAM ET',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: colors.primary,
+                        color: colors.onSurfaceVariant,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 0.7,
+                        letterSpacing: 1.1,
                       ),
                     ),
                     const SizedBox(height: 5),

@@ -7,25 +7,37 @@ import '../data/database_helper.dart';
 import '../data/pdf_page_cache.dart';
 import '../models/book.dart';
 import '../models/bookmark.dart';
+import '../models/daily_reading_stat.dart';
 import 'library_controller.dart';
+import 'page_read_tracker.dart';
 import 'reading_stats_controller.dart';
 
-/// Açık kitabın PDF belgesini, sayfa geçişlerini, yer imlerini ve okuma süresini yönetir.
+/// Açık kitabın PDF belgesini, sayfa geçişlerini, yer imlerini, okuma süresini ve
+/// aktif kalış süresine dayalı gerçek sayfa sayımını yönetir.
 class ReaderController extends ChangeNotifier {
   ReaderController({
     required this.book,
     required this.libraryController,
     this.statsController,
     DatabaseHelper? database,
+    int minPageReadSeconds = 10,
+    DateTime Function()? clock,
   })  : _db = database ?? DatabaseHelper.instance,
+        _clock = clock ?? DateTime.now,
         _currentPage = book.clampedPage {
-    _visitedPagesThisSession.add(book.clampedPage);
+    _pageReadTracker = PageReadTracker(
+      minDwellSeconds: minPageReadSeconds,
+      clock: _clock,
+      onPageQualified: _handlePageQualified,
+    );
   }
 
   final Book book;
   final LibraryController libraryController;
   final ReadingStatsController? statsController;
   final DatabaseHelper _db;
+  final DateTime Function() _clock;
+  late final PageReadTracker _pageReadTracker;
 
   PdfPageCache? _cache;
   int _totalPages = 0;
@@ -36,9 +48,7 @@ class ReaderController extends ChangeNotifier {
   String? _errorMessage;
 
   final Stopwatch _sessionTimer = Stopwatch();
-  final Set<int> _visitedPagesThisSession = <int>{};
   int _unflushedSeconds = 0;
-  int _unflushedPagesRead = 0;
   Timer? _autoFlushTimer;
   bool _isDisposed = false;
 
@@ -49,6 +59,7 @@ class ReaderController extends ChangeNotifier {
   List<Bookmark> get bookmarks => _bookmarks;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+  int get minPageReadSeconds => _pageReadTracker.minDwellSeconds;
 
   double get progress {
     if (totalPages <= 0) return 0.0;
@@ -65,6 +76,27 @@ class ReaderController extends ChangeNotifier {
       if (bm.pageNumber == pageNumber) return bm;
     }
     return null;
+  }
+
+  void updateMinPageReadSeconds(int seconds) {
+    _pageReadTracker.updateMinDwellSeconds(seconds);
+  }
+
+  void _handlePageQualified(int pageNumber, String dateKey) {
+    final stats = statsController;
+    if (stats == null) return;
+    final bookId = book.id;
+    if (bookId != null) {
+      unawaited(
+        stats.recordQualifiedPage(
+          bookId: bookId,
+          pageNumber: pageNumber,
+          at: _clock(),
+        ),
+      );
+    } else {
+      unawaited(stats.recordReading(addedPages: 1, at: _clock()));
+    }
   }
 
   void _startAutoFlushTimer() {
@@ -97,12 +129,25 @@ class ReaderController extends ChangeNotifier {
       if (_totalPages > 0) {
         _currentPage = _currentPage.clamp(1, _totalPages);
       }
-      _visitedPagesThisSession.add(_currentPage);
       if (book.id != null) {
         _bookmarks = await _db.getBookmarks(book.id!);
+        if (statsController != null) {
+          final now = _clock();
+          final todayKey = DailyReadingStat.formatDateKey(now);
+          final countedToday = await statsController!.getCountedPagesForBook(
+            bookId: book.id!,
+            at: now,
+          );
+          _pageReadTracker.seedCountedPages(
+            dateKey: todayKey,
+            pages: countedToday,
+          );
+        }
       }
+      if (_isDisposed) return;
       _sessionTimer.start();
       _startAutoFlushTimer();
+      _pageReadTracker.enterPage(_currentPage);
       await libraryController.markBookOpened(book);
     } catch (e) {
       _errorMessage = 'PDF açılamadı. Dosya silinmiş, bozuk veya şifreli olabilir.';
@@ -123,13 +168,9 @@ class ReaderController extends ChangeNotifier {
     if (recordJumpHistory && (target - previous).abs() > 1) {
       _previousJumpPage = previous;
     }
-    if (!_visitedPagesThisSession.contains(target)) {
-      _visitedPagesThisSession.add(target);
-      if (!recordJumpHistory || (target - previous).abs() <= 2) {
-        _unflushedPagesRead += 1;
-      }
-    }
     _currentPage = target;
+    // Yalnızca aktif kalış süresini başlat; anında okunan sayfa artışı yapma.
+    _pageReadTracker.enterPage(target);
     _cache?.prefetchAround(target, targetWidthPx: prefetchWidth);
     notifyListeners();
     unawaited(flushProgress());
@@ -143,6 +184,7 @@ class ReaderController extends ChangeNotifier {
 
   void pauseSession() {
     _stopAutoFlushTimer();
+    _pageReadTracker.pause();
     if (_sessionTimer.isRunning) {
       _sessionTimer.stop();
       _unflushedSeconds += _sessionTimer.elapsed.inSeconds;
@@ -155,6 +197,7 @@ class ReaderController extends ChangeNotifier {
     if (!_isDisposed && !_isLoading && _errorMessage == null && !_sessionTimer.isRunning) {
       _sessionTimer.start();
       _startAutoFlushTimer();
+      _pageReadTracker.resume();
     }
   }
 
@@ -163,8 +206,6 @@ class ReaderController extends ChangeNotifier {
 
     var addedSeconds = _unflushedSeconds;
     _unflushedSeconds = 0;
-    final addedPages = _unflushedPagesRead;
-    _unflushedPagesRead = 0;
 
     if (_sessionTimer.isRunning) {
       final elapsed = _sessionTimer.elapsed.inSeconds;
@@ -175,11 +216,11 @@ class ReaderController extends ChangeNotifier {
       }
     }
 
-    if (statsController != null && (addedSeconds > 0 || addedPages > 0)) {
+    if (statsController != null && addedSeconds > 0) {
       unawaited(
         statsController!.recordReading(
           addedSeconds: addedSeconds,
-          addedPages: addedPages,
+          at: _clock(),
         ),
       );
     }
@@ -242,6 +283,7 @@ class ReaderController extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _stopAutoFlushTimer();
+    _pageReadTracker.dispose();
     _sessionTimer.stop();
     _unflushedSeconds += _sessionTimer.elapsed.inSeconds;
     _sessionTimer.reset();

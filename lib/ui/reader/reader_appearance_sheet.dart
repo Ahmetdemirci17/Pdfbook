@@ -253,9 +253,21 @@ class ReaderAppearanceSheet extends StatelessWidget {
                       final selected = s.pageTurnMode == mode;
                       return ChoiceChip(
                         label: Text(mode.label),
-                        avatar: Icon(_iconForTurnMode(mode), size: 17),
+                        avatar: Icon(
+                          _iconForTurnMode(mode),
+                          size: 17,
+                          color: selected ? colors.onPrimary : colors.onSurface,
+                        ),
                         selected: selected,
                         showCheckmark: false,
+                        selectedColor: colors.primary,
+                        labelStyle: TextStyle(
+                          color: selected ? colors.onPrimary : colors.onSurface,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                        side: selected
+                            ? BorderSide.none
+                            : BorderSide(color: colors.outlineVariant),
                         onSelected: (_) => settingsController.setPageTurnMode(mode),
                       );
                     }).toList(),

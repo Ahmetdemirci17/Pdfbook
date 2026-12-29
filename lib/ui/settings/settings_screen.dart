@@ -149,6 +149,58 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                     const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.timer_outlined, size: 22),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Sayfa Sayma Hassasiyeti',
+                                      style: theme.textTheme.bodyLarge,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Bir sayfada bu süre aktif kalınca sayılır; göz atma ve yanlış çevirmeler sayılmaz',
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<int>(
+                              showSelectedIcon: false,
+                              segments: const [
+                                ButtonSegment(value: 6, label: Text('Hızlı · 6 sn')),
+                                ButtonSegment(value: 10, label: Text('Dengeli · 10 sn')),
+                                ButtonSegment(value: 15, label: Text('Derin · 15 sn')),
+                              ],
+                              selected: {
+                                const [6, 10, 15].contains(s.minPageReadSeconds)
+                                    ? s.minPageReadSeconds
+                                    : 10,
+                              },
+                              onSelectionChanged: (selection) =>
+                                  settingsController.setMinPageReadSeconds(selection.first),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.palette_outlined),
                       title: const Text('Varsayılan Sayfa Rengi'),
@@ -218,7 +270,7 @@ class SettingsScreen extends StatelessWidget {
                 child: ListTile(
                   leading: Icon(Icons.menu_book_rounded, color: colors.primary),
                   title: const Text('Pdfbook'),
-                  subtitle: const Text('Sürüm 2.1.0 • Tamamen çevrimdışı PDF kitap okuyucu'),
+                  subtitle: const Text('Sürüm 2.2.0 • Tamamen çevrimdışı PDF kitap okuyucu'),
                 ),
               ),
             ],
@@ -239,10 +291,11 @@ class _SectionHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 8),
       child: Text(
-        title,
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: Theme.of(context).colorScheme.primary,
-              fontWeight: FontWeight.w700,
+        title.toUpperCase(),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.1,
             ),
       ),
     );
