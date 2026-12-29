@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../controllers/library_controller.dart';
 import '../../models/book.dart';
+import '../widgets/book_cover_widget.dart';
 import '../widgets/formatters.dart';
 
 /// Kitap bilgilerini düzenleme, favoriye ekleme, istatistik görme ve silme alt sayfası.
@@ -89,8 +88,6 @@ class _BookDetailSheetState extends State<BookDetailSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final coverPath = widget.book.coverPath;
-    final hasCover = coverPath != null && File(coverPath).existsSync();
 
     return SafeArea(
       child: Padding(
@@ -119,18 +116,13 @@ class _BookDetailSheetState extends State<BookDetailSheet> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: SizedBox(
-                      width: 68,
-                      height: 98,
-                      child: hasCover
-                          ? Image.file(File(coverPath), fit: BoxFit.cover)
-                          : Container(
-                              color: colors.primaryContainer,
-                              child: Icon(Icons.menu_book_rounded, color: colors.onPrimaryContainer),
-                            ),
-                    ),
+                  BookCoverWidget(
+                    title: widget.book.title,
+                    author: widget.book.author,
+                    coverPath: widget.book.coverPath,
+                    width: 68,
+                    height: 98,
+                    borderRadius: 10,
                   ),
                   const SizedBox(width: 16),
                   Expanded(

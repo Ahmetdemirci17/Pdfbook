@@ -13,6 +13,7 @@ void main() {
     expect(controller.themeMode, ThemeMode.system);
     expect(controller.settings.pageTurnMode, PageTurnMode.curl);
     expect(controller.settings.colorMode, ReadingColorMode.day);
+    expect(controller.settings.dailyPageGoal, 20);
 
     await controller.setAppThemeMode(AppThemeMode.dark);
     await controller.setColorMode(ReadingColorMode.amoled);
@@ -23,6 +24,7 @@ void main() {
     await controller.setBrightness(0.35);
     await controller.setExtraDim(0.2);
     await controller.setKeepScreenOn(false);
+    await controller.setDailyPageGoal(35);
 
     final reloaded = SettingsController(prefs);
     expect(reloaded.themeMode, ThemeMode.dark);
@@ -35,5 +37,11 @@ void main() {
     expect(reloaded.settings.brightness, closeTo(0.35, 0.001));
     expect(reloaded.settings.extraDim, closeTo(0.2, 0.001));
     expect(reloaded.settings.keepScreenOn, isFalse);
+    expect(reloaded.settings.dailyPageGoal, 35);
+
+    await reloaded.setDailyPageGoal(1);
+    expect(reloaded.settings.dailyPageGoal, 5);
+    await reloaded.setDailyPageGoal(500);
+    expect(reloaded.settings.dailyPageGoal, 200);
   });
 }

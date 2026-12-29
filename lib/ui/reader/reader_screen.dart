@@ -2,17 +2,19 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:paper_curl/paper_curl.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../controllers/library_controller.dart';
 import '../../controllers/reader_controller.dart';
+import '../../controllers/reading_stats_controller.dart';
 import '../../controllers/settings_controller.dart';
 import '../../models/book.dart';
 import '../../models/reader_settings.dart';
+import '../../theme/app_theme.dart';
 import '../../theme/reading_light_engine.dart';
 import 'bookmarks_sheet.dart';
+import 'interactive_book_page_view.dart';
 import 'page_thumbnails_sheet.dart';
 import 'pdf_page_widget.dart';
 import 'reader_appearance_sheet.dart';
@@ -24,11 +26,13 @@ class ReaderScreen extends StatefulWidget {
     required this.book,
     required this.libraryController,
     required this.settingsController,
+    this.statsController,
   });
 
   final Book book;
   final LibraryController libraryController;
   final SettingsController settingsController;
+  final ReadingStatsController? statsController;
 
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
@@ -36,7 +40,7 @@ class ReaderScreen extends StatefulWidget {
 
 class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver {
   late final ReaderController _readerController;
-  late PageCurlController _curlController;
+  late InteractiveBookPageController _curlController;
   late PageController _slideController;
   late ScrollController _verticalController;
 
@@ -46,6 +50,8 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
   bool _brightnessOverridden = false;
   double _sliderValue = 1;
   bool _isScrubbing = false;
+  bool _goalCelebratedThisSession = false;
+  bool _wasGoalCompletedOnOpen = false;
 
   @override
   void initState() {
@@ -54,12 +60,21 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     _readerController = ReaderController(
       book: widget.book,
       libraryController: widget.libraryController,
+      statsController: widget.statsController,
     );
     _sliderValue = widget.book.clampedPage.toDouble();
     final initialIndex = (widget.book.clampedPage - 1).clamp(0, 999999);
-    _curlController = PageCurlController(initialPage: initialIndex);
+    _curlController = InteractiveBookPageController(initialPage: initialIndex);
     _slideController = PageController(initialPage: initialIndex);
     _verticalController = ScrollController()..addListener(_onVerticalScroll);
+
+    final stats = widget.statsController;
+    if (stats != null) {
+      _wasGoalCompletedOnOpen = stats
+          .summary(dailyPageGoal: widget.settingsController.settings.dailyPageGoal)
+          .isGoalCompleted;
+      stats.addListener(_onStatsChanged);
+    }
 
     _lastTurnMode = widget.settingsController.settings.pageTurnMode;
     widget.settingsController.addListener(_onSettingsChanged);
@@ -71,6 +86,26 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     unawaited(_readerController.open());
   }
 
+  void _onStatsChanged() {
+    final stats = widget.statsController;
+    if (stats == null || !mounted) return;
+    final goal = widget.settingsController.settings.dailyPageGoal;
+    final summary = stats.summary(dailyPageGoal: goal);
+    if (!_wasGoalCompletedOnOpen &&
+        !_goalCelebratedThisSession &&
+        summary.isGoalCompleted) {
+      _goalCelebratedThisSession = true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Harika! Günlük $goal sayfa hedefine ulaştın.'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppTheme.successColor(Theme.of(context).brightness),
+        ),
+      );
+    }
+    setState(() {});
+  }
+
   void _onSettingsChanged() {
     final mode = widget.settingsController.settings.pageTurnMode;
     if (mode != _lastTurnMode) {
@@ -78,7 +113,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
       final index = (_readerController.currentPage - 1).clamp(0, _maxIndex);
       if (mode == PageTurnMode.curl) {
         _curlController.dispose();
-        _curlController = PageCurlController(initialPage: index);
+        _curlController = InteractiveBookPageController(initialPage: index);
       } else if (mode == PageTurnMode.slide) {
         _slideController.dispose();
         _slideController = PageController(initialPage: index);
@@ -333,6 +368,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.settingsController.removeListener(_onSettingsChanged);
+    widget.statsController?.removeListener(_onStatsChanged);
     _readerController.removeListener(_onReaderChanged);
     _readerController.dispose();
     _curlController.dispose();
@@ -438,7 +474,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     Widget viewer;
     switch (settings.pageTurnMode) {
       case PageTurnMode.curl:
-        viewer = PageCurlView(
+        viewer = InteractiveBookPageView(
           key: ValueKey('curl_${settings.colorMode.name}'),
           controller: _curlController,
           itemCount: total,
@@ -539,7 +575,14 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
             duration: const Duration(milliseconds: 200),
             opacity: _showHud ? 1 : 0,
             child: Container(
-              color: spec.hudBackground,
+              decoration: BoxDecoration(
+                color: spec.hudBackground,
+                border: Border(
+                  bottom: BorderSide(
+                    color: spec.hudForeground.withValues(alpha: 0.10),
+                  ),
+                ),
+              ),
               child: SafeArea(
                 bottom: false,
                 child: SizedBox(
@@ -604,6 +647,11 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     final current = _readerController.currentPage;
     final jumpBackPage = _readerController.previousJumpPage;
     final nightActive = widget.settingsController.settings.isNightLightActive(DateTime.now());
+    final goal = widget.settingsController.settings.dailyPageGoal;
+    final statsSummary = widget.statsController?.summary(dailyPageGoal: goal);
+    final successColor = AppTheme.successColor(
+      spec.isDark ? Brightness.dark : Brightness.light,
+    );
 
     return Positioned(
       left: 0,
@@ -619,7 +667,14 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
             duration: const Duration(milliseconds: 200),
             opacity: _showHud ? 1 : 0,
             child: Container(
-              color: spec.hudBackground,
+              decoration: BoxDecoration(
+                color: spec.hudBackground,
+                border: Border(
+                  top: BorderSide(
+                    color: spec.hudForeground.withValues(alpha: 0.10),
+                  ),
+                ),
+              ),
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               child: SafeArea(
                 top: false,
@@ -655,6 +710,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
                                 color: spec.hudForeground,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
+                                fontFeatures: const [FontFeature.tabularFigures()],
                               ),
                             ),
                           ),
@@ -681,6 +737,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
                             color: spec.hudForeground.withValues(alpha: 0.78),
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
@@ -696,6 +753,44 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
                           ),
                         ),
                         const Spacer(),
+                        if (statsSummary != null)
+                          Container(
+                            margin: const EdgeInsets.only(right: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: (statsSummary.isGoalCompleted
+                                      ? successColor
+                                      : spec.hudForeground)
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  statsSummary.isGoalCompleted
+                                      ? Icons.check_circle_rounded
+                                      : Icons.flag_outlined,
+                                  size: 13,
+                                  color: statsSummary.isGoalCompleted
+                                      ? successColor
+                                      : spec.hudForeground.withValues(alpha: 0.8),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${statsSummary.todayPages}/$goal syf',
+                                  style: TextStyle(
+                                    color: statsSummary.isGoalCompleted
+                                        ? successColor
+                                        : spec.hudForeground.withValues(alpha: 0.85),
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         if (nightActive)
                           Padding(
                             padding: const EdgeInsets.only(right: 8),

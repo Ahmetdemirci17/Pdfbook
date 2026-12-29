@@ -17,6 +17,7 @@ class SettingsController extends ChangeNotifier {
   static const _kUseSystemBrightness = 'use_system_brightness';
   static const _kExtraDim = 'extra_dim';
   static const _kKeepScreenOn = 'keep_screen_on';
+  static const _kDailyPageGoal = 'daily_page_goal';
 
   final SharedPreferences _prefs;
   ReaderSettings _settings;
@@ -55,6 +56,7 @@ class SettingsController extends ChangeNotifier {
       useSystemBrightness: prefs.getBool(_kUseSystemBrightness) ?? true,
       extraDim: (prefs.getDouble(_kExtraDim) ?? 0.0).clamp(0.0, 0.65),
       keepScreenOn: prefs.getBool(_kKeepScreenOn) ?? true,
+      dailyPageGoal: (prefs.getInt(_kDailyPageGoal) ?? 20).clamp(5, 200),
     );
   }
 
@@ -120,5 +122,12 @@ class SettingsController extends ChangeNotifier {
     _settings = _settings.copyWith(keepScreenOn: enabled);
     notifyListeners();
     await _prefs.setBool(_kKeepScreenOn, enabled);
+  }
+
+  Future<void> setDailyPageGoal(int pages) async {
+    final clamped = pages.clamp(5, 200);
+    _settings = _settings.copyWith(dailyPageGoal: clamped);
+    notifyListeners();
+    await _prefs.setInt(_kDailyPageGoal, clamped);
   }
 }

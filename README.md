@@ -23,7 +23,7 @@ En güncel Android APK sürümünü doğrudan **GitHub Releases** sayfasından i
 - **[En Son Sürüm (Releases)](https://github.com/Ahmetdemirci17/Pdfbook/releases/latest)**
 
 ### Android Kurulum
-1. `Pdfbook-v1.0.0-universal.apk` dosyasını telefonunuza indirin.
+1. `Pdfbook-v2.0.0-universal.apk` dosyasını telefonunuza indirin.
 2. Dosyaya dokunarak yüklemeyi başlatın (gerekirse tarayıcı/dosya yöneticiniz için *"Bilinmeyen kaynaklardan uygulama yükleme"* iznini onaylayın).
 3. İndirdiğiniz PDF kitapları **PDF Ekle** butonuyla kitaplığa ekleyebilir veya Dosyalar uygulamasından **"Pdfbook ile Aç"** seçeneğini kullanabilirsiniz.
 
@@ -43,11 +43,17 @@ En güncel Android APK sürümünü doğrudan **GitHub Releases** sayfasından i
 
 ## Özellikler
 
+### Yenilikler (v2.0.0)
+- **Parmak Takipli Kitap Sayfası Çevirme (`>%50` Eşiği):** Sağdan sola (veya soldan sağa) sürüklediğinizde sayfa parmağınızı 1:1 takip eder; yarısını geçip bırakınca akıcı şekilde çevrilir, yarının altında bırakınca geri kapanır. Çift dokunma ve 2 parmakla yakınlaştırma ile tek parmak sürükleme çakışması tamamen giderildi.
+- **Günlük Sayfa Hedefi & Seri Takibi:** Ayarlanabilir günlük sayfa hedefi (`5 – 200`, varsayılan `20 sayfa/gün`), animasyonlu ilerleme halkası, ardışık okuma serisi ve okuyucu HUD içi canlı hedef rozeti.
+- **Okuma Zamanı Grafiği & İstatistikler:** `7 Gün / 30 Gün` ve `Süre (dk) / Sayfa` geçişli, dokunmatik çubuk incelemeli etkileşimli grafik ve SQLite günlük agregasyon veritabanı (`v2`).
+- **Profesyonel Editoryal UI/UX:** *Warm Paper & Ink* (Açık) ve *Obsidian Studio* (Karanlık) temalar, 4 sekmeli düzen (`Ana Sayfa · Kitaplık · İstatistik · Ayarlar`) ve 8 edebi cilt paletli otomatik kitap kapağı üreticisi.
+
 ### 4 Sayfa Çevirme Animasyonu
 
 | Mod | Açıklama |
 | :--- | :--- |
-| **3D Kıvrım** *(Varsayılan)* | `paper_curl` GPU shader tabanlı, parmağınızı takip eden gerçekçi kağıt kıvrımı, sırt fiziği ve yumuşak gölgeler |
+| **3D Kıvrım** *(Varsayılan)* | `paper_curl` GPU shader destekli, parmağınızı 1:1 takip eden ve `>%50` eşikli kitap sayfası kıvrımı |
 | **Kaydırma** | Akıcı yatay sayfa geçişi |
 | **Solma** | Düşük hareket tercih edenler için yumuşak çapraz geçiş |
 | **Dikey** | Makale ve ders notları için kesintisiz dikey akış |
@@ -64,7 +70,7 @@ En güncel Android APK sürümünü doğrudan **GitHub Releases** sayfasından i
 
 - **Okuma Işığı (Gece Işığı):** Mavi ışığı azaltan sıcak amber filtre, ayarlanabilir sıcaklık (`%0–%100`) ve **Otomatik gece ışığı** (`20:00 – 07:00`).
 - **Parlaklık & Ekran Kontrolü:** Sistem parlaklığı veya özel parlaklık kaydırıcısı, ekstra karartma (`extraDim`) ve okurken ekranı açık tutma (`wakelock_plus`).
-- **Akıllı Kitaplık:** *Okumaya Devam Et* kartı, ızgara/liste görünümü, canlı arama, favoriler, okunan sayfa/süre istatistikleri ve yer imi (bookmark) yönetimi (`sqflite`).
+- **Akıllı Kitaplık:** *Okumaya Devam Et* kartı, ızgara/liste görünümü, canlı arama, favoriler filtresi, okunan sayfa/süre istatistikleri ve yer imi yönetimi (`sqflite`).
 - **Uygulama Geneli Tema:** Material 3 **Sistem / Açık / Karanlık** temaları.
 
 ---
@@ -73,28 +79,30 @@ En güncel Android APK sürümünü doğrudan **GitHub Releases** sayfasından i
 
 ```text
 Pdfbook/
-├── docs/screenshots/                       # Mobil ekran görüntüleri
+├── docs/screenshots/                         # Mobil ekran görüntüleri
 ├── lib/
-│   ├── main.dart                           # Uygulama giriş noktası ve kontrolcü bağlantıları
+│   ├── main.dart                             # Uygulama giriş noktası ve kontrolcü bağlantıları
 │   ├── controllers/
-│   │   ├── library_controller.dart         # Kitaplık durumu, arama, filtre ve sıralama
-│   │   ├── reader_controller.dart          # Aktif PDF oturumu, sayfa ve yer imi yönetimi
-│   │   └── settings_controller.dart        # Kalıcı tema, renk, gece ışığı ve animasyon tercihleri
+│   │   ├── library_controller.dart           # Kitaplık durumu, arama, filtre ve sıralama
+│   │   ├── reader_controller.dart            # Aktif PDF oturumu, benzersiz sayfa ve 30sn auto-flush
+│   │   ├── reading_stats_controller.dart     # Günlük istatistikler, seri ve 7G/30G seriler
+│   │   └── settings_controller.dart          # Kalıcı tema, günlük hedef, ışık ve animasyon tercihleri
 │   ├── data/
-│   │   ├── book_storage_service.dart       # PDF dosya kopyalama ve kapak önbelleği
-│   │   ├── database_helper.dart            # sqflite yerel kitap ve yer imi veritabanı
-│   │   └── pdf_page_cache.dart             # Hızlı sayfa önbellekleme motoru
-│   ├── models/                             # Book, Bookmark ve ReaderSettings modelleri
+│   │   ├── book_storage_service.dart         # PDF dosya kopyalama ve kapak önbelleği
+│   │   ├── database_helper.dart              # sqflite v2 (books, bookmarks, daily_reading_stats)
+│   │   └── pdf_page_cache.dart               # Hızlı sayfa önbellekleme motoru
+│   ├── models/                               # Book, Bookmark, DailyReadingStat, ReaderSettings
 │   ├── theme/
-│   │   ├── app_theme.dart                  # Açık / Karanlık Material 3 temaları
-│   │   └── reading_light_engine.dart       # Renk matrisi ve gece ışığı hesaplama motoru
+│   │   ├── app_theme.dart                    # Warm Paper & Ink / Obsidian Studio temaları
+│   │   └── reading_light_engine.dart         # Renk matrisi ve gece ışığı hesaplama motoru
 │   └── ui/
-│       ├── home/home_shell.dart            # Alt gezinme kabuğu (Kitaplık / Favoriler / Ayarlar)
-│       ├── library/                        # Kitaplık ekranı ve kitap detay paneli
-│       ├── reader/                         # Okuyucu, görünüm/ışık paneli, yer imleri ve küçük resimler
-│       ├── settings/settings_screen.dart   # Tema, varsayılanlar ve okuma özeti
-│       └── widgets/formatters.dart         # Süre ve ilerleme biçimlendiriciler
-└── test/                                   # Model, kontrolcü, ışık motoru ve widget testleri (14/14)
+│       ├── analytics/                        # İstatistik ekranı (7G/30G grafik, KPI bento)
+│       ├── home/                             # 4 sekmeli kabuk ve editoryal Ana Sayfa
+│       ├── library/                          # Kitaplık ekranı ve kitap detay paneli
+│       ├── reader/                           # InteractiveBookPageView, 2-parmak zoom ve HUD
+│       ├── settings/settings_screen.dart     # Tema, günlük hedef, varsayılanlar
+│       └── widgets/                          # BookCoverWidget, DailyGoalCard, ReadingTimeChartCard
+└── test/                                     # Fizik, istatistik, model, ışık ve widget testleri
 ```
 
 ---
@@ -106,7 +114,7 @@ git clone https://github.com/Ahmetdemirci17/Pdfbook.git
 cd Pdfbook
 flutter pub get
 
-# Statik analiz ve testler (14/14 passing)
+# Statik analiz ve testler
 flutter analyze
 flutter test
 

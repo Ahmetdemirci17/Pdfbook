@@ -1,10 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paper_curl/paper_curl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pdfbook/controllers/library_controller.dart';
+import 'package:pdfbook/controllers/reading_stats_controller.dart';
 import 'package:pdfbook/controllers/settings_controller.dart';
 import 'package:pdfbook/main.dart';
 import 'package:pdfbook/models/book.dart';
+import 'package:pdfbook/models/daily_reading_stat.dart';
 import 'package:pdfbook/models/reader_settings.dart';
 import 'package:pdfbook/ui/reader/reader_appearance_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,23 +17,49 @@ void main() {
     return SettingsController(prefs);
   }
 
-  testWidgets('empty library renders Turkish welcome without sample book', (tester) async {
+  testWidgets('empty dashboard renders welcome, daily goal card, and chart', (tester) async {
     final settings = await createSettings();
     final library = LibraryController(initialBooks: const []);
+    final stats = ReadingStatsController(initialStats: const []);
 
     await tester.pumpWidget(
-      PdfbookApp(settingsController: settings, libraryController: library),
+      PdfbookApp(
+        settingsController: settings,
+        libraryController: library,
+        statsController: stats,
+      ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Pdfbook'), findsOneWidget);
     expect(find.text('Kitaplığınız hazır'), findsOneWidget);
     expect(find.text('PDF Kitap Ekle'), findsOneWidget);
-    expect(find.text('Hoş Geldiniz'), findsNothing);
+    expect(find.text('GÜNLÜK SAYFA HEDEFİ'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Okuma Zamanı Grafiği'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Okuma Zamanı Grafiği'), findsOneWidget);
+    expect(find.text('Ana Sayfa'), findsOneWidget);
+    expect(find.text('Kitaplık'), findsOneWidget);
+    expect(find.text('İstatistik'), findsOneWidget);
+    expect(find.text('Ayarlar'), findsOneWidget);
   });
 
-  testWidgets('library shows continue reading card, supports view toggle and search', (tester) async {
+  testWidgets('4-tab flow: goal sheet, library filters/search, and analytics screen', (tester) async {
     final settings = await createSettings();
+    final now = DateTime(2026, 12, 29, 15, 0);
+    final stats = ReadingStatsController(
+      clock: () => now,
+      initialStats: [
+        DailyReadingStat(
+          dateKey: '2026-12-29',
+          readingSeconds: 1560,
+          pagesRead: 14,
+          updatedAt: now,
+        ),
+      ],
+    );
     final library = LibraryController(
       initialBooks: [
         Book(
@@ -45,7 +72,7 @@ void main() {
           isFavorite: true,
           readingSeconds: 3600,
           addedAt: DateTime(2026, 12, 20),
-          lastOpenedAt: DateTime(2026, 12, 23),
+          lastOpenedAt: DateTime(2026, 12, 28),
         ),
         Book(
           id: 2,
@@ -60,14 +87,37 @@ void main() {
     );
 
     await tester.pumpWidget(
-      PdfbookApp(settingsController: settings, libraryController: library),
+      PdfbookApp(
+        settingsController: settings,
+        libraryController: library,
+        statsController: stats,
+      ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('OKUMAYA DEVAM ET'), findsOneWidget);
     expect(find.text('Suç ve Ceza'), findsWidgets);
-    expect(find.text('Simyacı'), findsWidgets);
 
+    // Günlük hedef düzenleme paneli
+    await tester.tap(find.text('Hedefi Düzenle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('30 syf'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hedefi Kaydet'));
+    await tester.pumpAndSettle();
+    expect(settings.settings.dailyPageGoal, 30);
+
+    // Kitaplık sekmesi: Favoriler filtresi, liste görünümü ve arama
+    await tester.tap(find.text('Kitaplık'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Favoriler'));
+    await tester.pumpAndSettle();
+    expect(find.text('Suç ve Ceza'), findsWidgets);
+    expect(find.text('Simyacı'), findsNothing);
+
+    await tester.tap(find.text('Tümü'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Liste Görünümü'));
     await tester.pumpAndSettle();
     expect(library.isGridView, isFalse);
@@ -78,6 +128,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Simyacı'), findsWidgets);
     expect(find.text('Suç ve Ceza'), findsNothing);
+
+    // İstatistik sekmesi
+    await tester.tap(find.text('İstatistik'));
+    await tester.pumpAndSettle();
+    expect(find.text('Okuma İstatistikleri'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('30G'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('30G'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('En Uzun Seri'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('En Uzun Seri'), findsOneWidget);
   });
 
   testWidgets('ReaderAppearanceSheet updates color mode, night light, and animation mode', (tester) async {
@@ -103,30 +170,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.settings.pageTurnMode, PageTurnMode.slide);
 
-    await tester.tap(find.text('Okuma Işığı (Gece Işığı)'));
-    // Switch doğrudan sağ tarafta olduğu için SwitchList/Switch üzerinden tetikle.
     final nightSwitch = find.byType(Switch).at(1);
     await tester.ensureVisible(nightSwitch);
     await tester.tap(nightSwitch);
     await tester.pumpAndSettle();
     expect(settings.settings.nightLightEnabled, isTrue);
-  });
-
-  testWidgets('PageCurlView renders cleanly in widget tree', (tester) async {
-    final controller = PageCurlController(initialPage: 0);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: PageCurlView(
-            controller: controller,
-            itemCount: 3,
-            itemBuilder: (_, index) => Center(child: Text('Sayfa ${index + 1}')),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    expect(find.text('Sayfa 1'), findsOneWidget);
-    controller.dispose();
   });
 }

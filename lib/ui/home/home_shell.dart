@@ -1,25 +1,31 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../controllers/library_controller.dart';
+import '../../controllers/reading_stats_controller.dart';
 import '../../controllers/settings_controller.dart';
 import '../../models/book.dart';
+import '../../theme/app_theme.dart';
+import '../analytics/reading_analytics_screen.dart';
 import '../library/library_screen.dart';
 import '../reader/reader_screen.dart';
 import '../settings/settings_screen.dart';
+import 'home_dashboard_screen.dart';
 
-/// Kitaplık, Favoriler ve Ayarlar sekmelerini ve Android "Birlikte Aç" kanalını barındıran ana kabuk.
+/// Ana Sayfa, Kitaplık, İstatistik ve Ayarlar sekmelerini ve Android "Birlikte Aç" kanalını barındıran ana kabuk.
 class HomeShell extends StatefulWidget {
   const HomeShell({
     super.key,
     required this.libraryController,
     required this.settingsController,
+    this.statsController,
   });
 
   final LibraryController libraryController;
   final SettingsController settingsController;
+  final ReadingStatsController? statsController;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -30,11 +36,22 @@ class _HomeShellState extends State<HomeShell> {
       MethodChannel('com.ahmetdemirci.pdfbook/open_pdf');
 
   int _currentTab = 0;
+  ReadingStatsController? _ownedStatsController;
+
+  ReadingStatsController get _statsController =>
+      widget.statsController ??
+      (_ownedStatsController ??= ReadingStatsController(initialStats: const []));
 
   @override
   void initState() {
     super.initState();
     _setupExternalPdfHandler();
+  }
+
+  @override
+  void dispose() {
+    _ownedStatsController?.dispose();
+    super.dispose();
   }
 
   void _setupExternalPdfHandler() {
@@ -123,29 +140,45 @@ class _HomeShellState extends State<HomeShell> {
           book: book,
           libraryController: widget.libraryController,
           settingsController: widget.settingsController,
+          statsController: _statsController,
         ),
       ),
     );
   }
 
+  void _selectTab(int index) {
+    if (_currentTab == index) return;
+    setState(() => _currentTab = index);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final borderColor = AppTheme.subtleBorder(Theme.of(context).brightness);
     final pages = [
-      LibraryScreen(
+      HomeDashboardScreen(
         libraryController: widget.libraryController,
-        favoritesOnly: false,
+        statsController: _statsController,
+        settingsController: widget.settingsController,
         onImportTap: _handleImportPdf,
         onOpenBook: _openBook,
+        onGoToLibrary: () => _selectTab(1),
+        onGoToStats: () => _selectTab(2),
       ),
       LibraryScreen(
         libraryController: widget.libraryController,
-        favoritesOnly: true,
         onImportTap: _handleImportPdf,
+        onOpenBook: _openBook,
+      ),
+      ReadingAnalyticsScreen(
+        libraryController: widget.libraryController,
+        statsController: _statsController,
+        settingsController: widget.settingsController,
         onOpenBook: _openBook,
       ),
       SettingsScreen(
         settingsController: widget.settingsController,
         libraryController: widget.libraryController,
+        statsController: _statsController,
       ),
     ];
 
@@ -154,14 +187,19 @@ class _HomeShellState extends State<HomeShell> {
         index: _currentTab,
         children: pages,
       ),
-      floatingActionButton: _currentTab == 2
-          ? null
-          : ListenableBuilder(
+      floatingActionButton: (_currentTab == 0 || _currentTab == 1)
+          ? ListenableBuilder(
               listenable: widget.libraryController,
               builder: (context, _) {
                 final importing = widget.libraryController.isImporting;
                 return FloatingActionButton.extended(
                   onPressed: importing ? null : _handleImportPdf,
+                  elevation: 2,
+                  highlightElevation: 4,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    side: BorderSide.none,
+                  ),
                   icon: importing
                       ? const SizedBox(
                           width: 18,
@@ -172,27 +210,38 @@ class _HomeShellState extends State<HomeShell> {
                   label: Text(importing ? 'Ekleniyor…' : 'PDF Ekle'),
                 );
               },
+            )
+          : null,
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: borderColor, width: 1)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentTab,
+          onDestinationSelected: _selectTab,
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Ana Sayfa',
             ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentTab,
-        onDestinationSelected: (index) => setState(() => _currentTab = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.auto_stories_outlined),
-            selectedIcon: Icon(Icons.auto_stories_rounded),
-            label: 'Kitaplık',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.favorite_border_rounded),
-            selectedIcon: Icon(Icons.favorite_rounded),
-            label: 'Favoriler',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: 'Ayarlar',
-          ),
-        ],
+            NavigationDestination(
+              icon: Icon(Icons.auto_stories_outlined),
+              selectedIcon: Icon(Icons.auto_stories_rounded),
+              label: 'Kitaplık',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined),
+              selectedIcon: Icon(Icons.bar_chart_rounded),
+              label: 'İstatistik',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.settings_outlined),
+              selectedIcon: Icon(Icons.settings_rounded),
+              label: 'Ayarlar',
+            ),
+          ],
+        ),
       ),
     );
   }

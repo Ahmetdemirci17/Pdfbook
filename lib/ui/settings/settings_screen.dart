@@ -1,28 +1,38 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../controllers/library_controller.dart';
+import '../../controllers/reading_stats_controller.dart';
 import '../../controllers/settings_controller.dart';
 import '../../models/reader_settings.dart';
+import '../widgets/daily_goal_sheet.dart';
 import '../widgets/formatters.dart';
 
-/// Uygulama teması, varsayılan okuma ayarları ve okuma istatistikleri ekranı.
+/// Uygulama teması, varsayılan okuma ayarları, günlük hedef ve okuma istatistikleri ekranı.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
     required this.settingsController,
     required this.libraryController,
+    this.statsController,
   });
 
   final SettingsController settingsController;
   final LibraryController libraryController;
+  final ReadingStatsController? statsController;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
+    final listenables = <Listenable>[
+      settingsController,
+      libraryController,
+      ?statsController,
+    ];
+
     return ListenableBuilder(
-      listenable: Listenable.merge([settingsController, libraryController]),
+      listenable: Listenable.merge(listenables),
       builder: (context, _) {
         final s = settingsController.settings;
         final totalBooks = libraryController.allBooks.length;
@@ -115,6 +125,31 @@ class SettingsScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     ListTile(
+                      leading: const Icon(Icons.flag_outlined),
+                      title: const Text('Günlük Sayfa Hedefi'),
+                      subtitle: const Text('Her gün hedeflenen sayfa sayısı'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${s.dailyPageGoal} sayfa',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.chevron_right_rounded),
+                        ],
+                      ),
+                      onTap: () => DailyGoalSheet.show(
+                        context,
+                        settingsController: settingsController,
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.palette_outlined),
                       title: const Text('Varsayılan Sayfa Rengi'),
                       subtitle: Text(s.colorMode.label),
@@ -171,7 +206,7 @@ class SettingsScreen extends StatelessWidget {
                 child: ListTile(
                   leading: Icon(Icons.menu_book_rounded, color: colors.primary),
                   title: const Text('Pdfbook'),
-                  subtitle: const Text('Sürüm 1.0.0 • Tamamen çevrimdışı PDF kitap okuyucu'),
+                  subtitle: const Text('Sürüm 2.0.0 • Tamamen çevrimdışı PDF kitap okuyucu'),
                 ),
               ),
             ],

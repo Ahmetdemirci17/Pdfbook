@@ -3,14 +3,15 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/book.dart';
 import '../models/bookmark.dart';
+import '../models/daily_reading_stat.dart';
 
-/// Kitap ve yer imi verilerini SQLite üzerinde yöneten sınıf.
+/// Kitap, yer imi ve günlük okuma istatistiklerini SQLite üzerinde yöneten sınıf.
 class DatabaseHelper {
   DatabaseHelper({Database? databaseOverride}) : _database = databaseOverride;
 
   static final DatabaseHelper instance = DatabaseHelper();
   static const String _dbName = 'pdfbook_library.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
 
   Database? _database;
 
@@ -32,6 +33,7 @@ class DatabaseHelper {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
@@ -66,6 +68,25 @@ class DatabaseHelper {
     await db.execute('''
       CREATE UNIQUE INDEX idx_bookmarks_book_page
       ON bookmarks(book_id, page_number)
+    ''');
+
+    await _createDailyStatsTable(db);
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _createDailyStatsTable(db);
+    }
+  }
+
+  Future<void> _createDailyStatsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS daily_reading_stats (
+        date_key TEXT PRIMARY KEY,
+        reading_seconds INTEGER NOT NULL DEFAULT 0,
+        pages_read INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL
+      )
     ''');
   }
 
@@ -146,6 +167,74 @@ class DatabaseHelper {
       where: 'book_id = ? AND page_number = ?',
       whereArgs: [bookId, pageNumber],
     );
+  }
+
+  /// Eski Android SQLite sürümleriyle uyumlu, transaction içi atomik günlük kayıt güncellemesi.
+  Future<DailyReadingStat> recordDailyReading({
+    required String dateKey,
+    int addedSeconds = 0,
+    int addedPages = 0,
+    DateTime? timestamp,
+  }) async {
+    final db = await database;
+    final now = timestamp ?? DateTime.now();
+    final safeSeconds = addedSeconds > 0 ? addedSeconds : 0;
+    final safePages = addedPages > 0 ? addedPages : 0;
+
+    return db.transaction((txn) async {
+      final existing = await txn.query(
+        'daily_reading_stats',
+        where: 'date_key = ?',
+        whereArgs: [dateKey],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) {
+        final prev = DailyReadingStat.fromMap(existing.first);
+        final updated = prev.copyWith(
+          readingSeconds: prev.readingSeconds + safeSeconds,
+          pagesRead: prev.pagesRead + safePages,
+          updatedAt: now,
+        );
+        await txn.update(
+          'daily_reading_stats',
+          updated.toMap(),
+          where: 'date_key = ?',
+          whereArgs: [dateKey],
+        );
+        return updated;
+      }
+      final created = DailyReadingStat(
+        dateKey: dateKey,
+        readingSeconds: safeSeconds,
+        pagesRead: safePages,
+        updatedAt: now,
+      );
+      await txn.insert('daily_reading_stats', created.toMap());
+      return created;
+    });
+  }
+
+  Future<List<DailyReadingStat>> getDailyStats({
+    required String fromDateKey,
+    required String toDateKey,
+  }) async {
+    final db = await database;
+    final rows = await db.query(
+      'daily_reading_stats',
+      where: 'date_key >= ? AND date_key <= ?',
+      whereArgs: [fromDateKey, toDateKey],
+      orderBy: 'date_key ASC',
+    );
+    return rows.map(DailyReadingStat.fromMap).toList();
+  }
+
+  Future<List<DailyReadingStat>> getAllDailyStats() async {
+    final db = await database;
+    final rows = await db.query(
+      'daily_reading_stats',
+      orderBy: 'date_key ASC',
+    );
+    return rows.map(DailyReadingStat.fromMap).toList();
   }
 
   Future<void> close() async {

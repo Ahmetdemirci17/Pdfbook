@@ -6,7 +6,8 @@ import '../../data/pdf_page_cache.dart';
 import '../../models/reader_settings.dart';
 import '../../theme/reading_light_engine.dart';
 
-/// Tek bir PDF sayfasını önbellekten yükler, renk matrisi uygular ve yakınlaştırmayı destekler.
+/// Tek bir PDF sayfasını önbellekten yükler, renk matrisi uygular ve
+/// tek parmak yatay sayfa çevirmeyi engellemeden 2 parmak / çift dokunma zoom sunar.
 class PdfPageWidget extends StatefulWidget {
   const PdfPageWidget({
     super.key,
@@ -27,18 +28,38 @@ class PdfPageWidget extends StatefulWidget {
   State<PdfPageWidget> createState() => _PdfPageWidgetState();
 }
 
-class _PdfPageWidgetState extends State<PdfPageWidget> {
-  final TransformationController _transformController = TransformationController();
+class _PdfPageWidgetState extends State<PdfPageWidget>
+    with SingleTickerProviderStateMixin {
   Uint8List? _bytes;
   bool _isLoading = true;
   bool _hasError = false;
+
+  double _scale = 1.0;
+  Offset _offset = Offset.zero;
+  Size _viewportSize = Size.zero;
   bool _lastZoomed = false;
+
+  final Map<int, Offset> _activePointers = <int, Offset>{};
+  double? _pinchStartDist;
+  double _pinchStartScale = 1.0;
+  Offset _pinchStartOffset = Offset.zero;
+  Offset _pinchStartFocal = Offset.zero;
   Offset _doubleTapLocalPosition = Offset.zero;
+
+  late final AnimationController _zoomAnimController;
+  double _animStartScale = 1.0;
+  double _animEndScale = 1.0;
+  Offset _animStartOffset = Offset.zero;
+  Offset _animEndOffset = Offset.zero;
 
   @override
   void initState() {
     super.initState();
-    _transformController.addListener(_onTransformChanged);
+    _zoomAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..addListener(_onZoomTick);
+
     _bytes = widget.cache.peekPage(widget.pageNumber);
     if (_bytes != null) {
       _isLoading = false;
@@ -56,7 +77,8 @@ class _PdfPageWidgetState extends State<PdfPageWidget> {
   @override
   void didUpdateWidget(covariant PdfPageWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.pageNumber != widget.pageNumber || oldWidget.cache != widget.cache) {
+    if (oldWidget.pageNumber != widget.pageNumber ||
+        oldWidget.cache != widget.cache) {
       _resetZoom();
       _bytes = widget.cache.peekPage(widget.pageNumber);
       _hasError = false;
@@ -67,36 +89,119 @@ class _PdfPageWidgetState extends State<PdfPageWidget> {
     }
   }
 
-  void _onTransformChanged() {
-    final scale = _transformController.value.getMaxScaleOnAxis();
-    final isZoomed = scale > 1.02;
-    if (isZoomed != _lastZoomed) {
-      _lastZoomed = isZoomed;
-      widget.onZoomChanged(isZoomed);
+  void _onZoomTick() {
+    final t = Curves.easeOutCubic.transform(_zoomAnimController.value);
+    final nextScale = _animStartScale + (_animEndScale - _animStartScale) * t;
+    final nextOffset = Offset.lerp(_animStartOffset, _animEndOffset, t) ?? Offset.zero;
+    setState(() {
+      _scale = nextScale;
+      _offset = _clampOffset(nextOffset, nextScale);
+    });
+    _setZoomedState(_scale > 1.02);
+  }
+
+  void _setZoomedState(bool zoomed) {
+    if (_lastZoomed != zoomed) {
+      _lastZoomed = zoomed;
+      widget.onZoomChanged(zoomed);
     }
   }
 
+  Offset _clampOffset(Offset raw, double scale) {
+    if (scale <= 1.001 || _viewportSize.isEmpty) return Offset.zero;
+    final minX = _viewportSize.width * (1.0 - scale);
+    final minY = _viewportSize.height * (1.0 - scale);
+    return Offset(
+      raw.dx.clamp(minX, 0.0),
+      raw.dy.clamp(minY, 0.0),
+    );
+  }
+
   void _resetZoom() {
-    _transformController.value = Matrix4.identity();
-    if (_lastZoomed) {
-      _lastZoomed = false;
-      widget.onZoomChanged(false);
-    }
+    _zoomAnimController.stop();
+    _scale = 1.0;
+    _offset = Offset.zero;
+    _activePointers.clear();
+    _pinchStartDist = null;
+    _setZoomedState(false);
   }
 
   void _handleDoubleTap() {
     if (!widget.enableZoom) return;
-    final currentScale = _transformController.value.getMaxScaleOnAxis();
-    if (currentScale > 1.1) {
-      _transformController.value = Matrix4.identity();
+    _zoomAnimController.stop();
+    _animStartScale = _scale;
+    _animStartOffset = _offset;
+
+    if (_scale > 1.1) {
+      _animEndScale = 1.0;
+      _animEndOffset = Offset.zero;
     } else {
       const targetScale = 2.2;
-      final x = -_doubleTapLocalPosition.dx * (targetScale - 1);
-      final y = -_doubleTapLocalPosition.dy * (targetScale - 1);
-      _transformController.value = Matrix4.identity()
-        ..translateByDouble(x, y, 0.0, 1.0)
-        ..scaleByDouble(targetScale, targetScale, 1.0, 1.0);
+      final focal = _doubleTapLocalPosition;
+      final scenePt = (focal - _offset) / _scale;
+      _animEndScale = targetScale;
+      _animEndOffset = _clampOffset(focal - scenePt * targetScale, targetScale);
     }
+    _zoomAnimController.forward(from: 0);
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    if (!widget.enableZoom) return;
+    _activePointers[event.pointer] = event.localPosition;
+    if (_activePointers.length == 2) {
+      _zoomAnimController.stop();
+      final points = _activePointers.values.toList(growable: false);
+      _pinchStartDist = (points[0] - points[1]).distance;
+      _pinchStartScale = _scale;
+      _pinchStartOffset = _offset;
+      _pinchStartFocal = (points[0] + points[1]) / 2;
+      _setZoomedState(true);
+    }
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (!widget.enableZoom || !_activePointers.containsKey(event.pointer)) return;
+    _activePointers[event.pointer] = event.localPosition;
+    if (_activePointers.length == 2 &&
+        _pinchStartDist != null &&
+        _pinchStartDist! > 2.0) {
+      final points = _activePointers.values.toList(growable: false);
+      final dist = (points[0] - points[1]).distance;
+      final focal = (points[0] + points[1]) / 2;
+      final newScale = (_pinchStartScale * (dist / _pinchStartDist!)).clamp(1.0, 3.5);
+      final scenePt = (_pinchStartFocal - _pinchStartOffset) / _pinchStartScale;
+      setState(() {
+        _scale = newScale;
+        _offset = _clampOffset(focal - scenePt * newScale, newScale);
+      });
+    }
+  }
+
+  void _onPointerUpOrCancel(PointerEvent event) {
+    _activePointers.remove(event.pointer);
+    if (_activePointers.length < 2) {
+      _pinchStartDist = null;
+    }
+    if (_activePointers.isEmpty) {
+      if (_scale <= 1.02) {
+        if (_scale != 1.0 || _offset != Offset.zero) {
+          setState(() {
+            _scale = 1.0;
+            _offset = Offset.zero;
+          });
+        }
+        _setZoomedState(false);
+      } else {
+        _setZoomedState(true);
+      }
+    }
+  }
+
+  void _onPanUpdate(DragUpdateDetails details) {
+    if (_scale <= 1.02 || _activePointers.length >= 2) return;
+    setState(() {
+      _offset = _clampOffset(_offset + details.delta, _scale);
+    });
   }
 
   Future<void> _loadPage() async {
@@ -128,8 +233,8 @@ class _PdfPageWidgetState extends State<PdfPageWidget> {
 
   @override
   void dispose() {
-    _transformController.removeListener(_onTransformChanged);
-    _transformController.dispose();
+    _zoomAnimController.removeListener(_onZoomTick);
+    _zoomAnimController.dispose();
     super.dispose();
   }
 
@@ -161,7 +266,11 @@ class _PdfPageWidgetState extends State<PdfPageWidget> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.broken_image_outlined, size: 36, color: spec.hudForeground.withValues(alpha: 0.55)),
+              Icon(
+                Icons.broken_image_outlined,
+                size: 36,
+                color: spec.hudForeground.withValues(alpha: 0.55),
+              ),
               const SizedBox(height: 8),
               Text(
                 'Sayfa ${widget.pageNumber} yüklenemedi',
@@ -201,16 +310,36 @@ class _PdfPageWidgetState extends State<PdfPageWidget> {
 
     if (!widget.enableZoom) return framed;
 
-    return GestureDetector(
-      onDoubleTapDown: (details) => _doubleTapLocalPosition = details.localPosition,
-      onDoubleTap: _handleDoubleTap,
-      child: InteractiveViewer(
-        transformationController: _transformController,
-        minScale: 1.0,
-        maxScale: 3.5,
-        panEnabled: _lastZoomed,
-        child: framed,
-      ),
+    final isZoomed = _scale > 1.02;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _viewportSize = constraints.biggest;
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _onPointerDown,
+          onPointerMove: _onPointerMove,
+          onPointerUp: _onPointerUpOrCancel,
+          onPointerCancel: _onPointerUpOrCancel,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onDoubleTapDown: (details) =>
+                _doubleTapLocalPosition = details.localPosition,
+            onDoubleTap: _handleDoubleTap,
+            // Zoom kapalıyken onPanUpdate = null tutulur; böylece Gesture Arena'da
+            // tek parmak yatay sürüklemeler %100 üstteki sayfa çevirme motoruna gider.
+            onPanUpdate: isZoomed ? _onPanUpdate : null,
+            child: ClipRect(
+              child: Transform(
+                transform: Matrix4.identity()
+                  ..translateByDouble(_offset.dx, _offset.dy, 0.0, 1.0)
+                  ..scaleByDouble(_scale, _scale, 1.0, 1.0),
+                child: framed,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

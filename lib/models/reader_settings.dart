@@ -46,6 +46,7 @@ class ReaderSettings {
     this.useSystemBrightness = true,
     this.extraDim = 0.0,
     this.keepScreenOn = true,
+    this.dailyPageGoal = 20,
   });
 
   final AppThemeMode appThemeMode;
@@ -58,6 +59,7 @@ class ReaderSettings {
   final bool useSystemBrightness;
   final double extraDim;
   final bool keepScreenOn;
+  final int dailyPageGoal;
 
   /// Akşam 20:00 ile sabah 07:00 arası gece ışığı zaman aralığı.
   static bool isNightTime(DateTime now) {
@@ -86,6 +88,7 @@ class ReaderSettings {
     bool? useSystemBrightness,
     double? extraDim,
     bool? keepScreenOn,
+    int? dailyPageGoal,
   }) {
     return ReaderSettings(
       appThemeMode: appThemeMode ?? this.appThemeMode,
@@ -98,6 +101,7 @@ class ReaderSettings {
       useSystemBrightness: useSystemBrightness ?? this.useSystemBrightness,
       extraDim: (extraDim ?? this.extraDim).clamp(0.0, 0.65),
       keepScreenOn: keepScreenOn ?? this.keepScreenOn,
+      dailyPageGoal: (dailyPageGoal ?? this.dailyPageGoal).clamp(5, 200),
     );
   }
 
@@ -114,7 +118,8 @@ class ReaderSettings {
             other.brightness == brightness &&
             other.useSystemBrightness == useSystemBrightness &&
             other.extraDim == extraDim &&
-            other.keepScreenOn == keepScreenOn);
+            other.keepScreenOn == keepScreenOn &&
+            other.dailyPageGoal == dailyPageGoal);
   }
 
   @override
@@ -129,5 +134,6 @@ class ReaderSettings {
         useSystemBrightness,
         extraDim,
         keepScreenOn,
+        dailyPageGoal,
       );
 }

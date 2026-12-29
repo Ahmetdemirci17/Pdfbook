@@ -8,18 +8,23 @@ import '../data/pdf_page_cache.dart';
 import '../models/book.dart';
 import '../models/bookmark.dart';
 import 'library_controller.dart';
+import 'reading_stats_controller.dart';
 
 /// Açık kitabın PDF belgesini, sayfa geçişlerini, yer imlerini ve okuma süresini yönetir.
 class ReaderController extends ChangeNotifier {
   ReaderController({
     required this.book,
     required this.libraryController,
+    this.statsController,
     DatabaseHelper? database,
   })  : _db = database ?? DatabaseHelper.instance,
-        _currentPage = book.clampedPage;
+        _currentPage = book.clampedPage {
+    _visitedPagesThisSession.add(book.clampedPage);
+  }
 
   final Book book;
   final LibraryController libraryController;
+  final ReadingStatsController? statsController;
   final DatabaseHelper _db;
 
   PdfPageCache? _cache;
@@ -31,7 +36,10 @@ class ReaderController extends ChangeNotifier {
   String? _errorMessage;
 
   final Stopwatch _sessionTimer = Stopwatch();
+  final Set<int> _visitedPagesThisSession = <int>{};
   int _unflushedSeconds = 0;
+  int _unflushedPagesRead = 0;
+  Timer? _autoFlushTimer;
   bool _isDisposed = false;
 
   PdfPageCache? get cache => _cache;
@@ -59,6 +67,20 @@ class ReaderController extends ChangeNotifier {
     return null;
   }
 
+  void _startAutoFlushTimer() {
+    _autoFlushTimer?.cancel();
+    _autoFlushTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!_isDisposed && _sessionTimer.isRunning) {
+        unawaited(flushProgress());
+      }
+    });
+  }
+
+  void _stopAutoFlushTimer() {
+    _autoFlushTimer?.cancel();
+    _autoFlushTimer = null;
+  }
+
   Future<void> open() async {
     _isLoading = true;
     _errorMessage = null;
@@ -75,10 +97,12 @@ class ReaderController extends ChangeNotifier {
       if (_totalPages > 0) {
         _currentPage = _currentPage.clamp(1, _totalPages);
       }
+      _visitedPagesThisSession.add(_currentPage);
       if (book.id != null) {
         _bookmarks = await _db.getBookmarks(book.id!);
       }
       _sessionTimer.start();
+      _startAutoFlushTimer();
       await libraryController.markBookOpened(book);
     } catch (e) {
       _errorMessage = 'PDF açılamadı. Dosya silinmiş, bozuk veya şifreli olabilir.';
@@ -95,8 +119,15 @@ class ReaderController extends ChangeNotifier {
     final target = page.clamp(1, totalPages);
     if (target == _currentPage) return;
 
-    if (recordJumpHistory && (target - _currentPage).abs() > 1) {
-      _previousJumpPage = _currentPage;
+    final previous = _currentPage;
+    if (recordJumpHistory && (target - previous).abs() > 1) {
+      _previousJumpPage = previous;
+    }
+    if (!_visitedPagesThisSession.contains(target)) {
+      _visitedPagesThisSession.add(target);
+      if (!recordJumpHistory || (target - previous).abs() <= 2) {
+        _unflushedPagesRead += 1;
+      }
     }
     _currentPage = target;
     _cache?.prefetchAround(target, targetWidthPx: prefetchWidth);
@@ -111,6 +142,7 @@ class ReaderController extends ChangeNotifier {
   }
 
   void pauseSession() {
+    _stopAutoFlushTimer();
     if (_sessionTimer.isRunning) {
       _sessionTimer.stop();
       _unflushedSeconds += _sessionTimer.elapsed.inSeconds;
@@ -122,15 +154,18 @@ class ReaderController extends ChangeNotifier {
   void resumeSession() {
     if (!_isDisposed && !_isLoading && _errorMessage == null && !_sessionTimer.isRunning) {
       _sessionTimer.start();
+      _startAutoFlushTimer();
     }
   }
 
   Future<void> flushProgress() async {
     final bookId = book.id;
-    if (bookId == null) return;
 
     var addedSeconds = _unflushedSeconds;
     _unflushedSeconds = 0;
+    final addedPages = _unflushedPagesRead;
+    _unflushedPagesRead = 0;
+
     if (_sessionTimer.isRunning) {
       final elapsed = _sessionTimer.elapsed.inSeconds;
       if (elapsed > 0) {
@@ -140,6 +175,16 @@ class ReaderController extends ChangeNotifier {
       }
     }
 
+    if (statsController != null && (addedSeconds > 0 || addedPages > 0)) {
+      unawaited(
+        statsController!.recordReading(
+          addedSeconds: addedSeconds,
+          addedPages: addedPages,
+        ),
+      );
+    }
+
+    if (bookId == null) return;
     await libraryController.updateBookProgress(
       bookId: bookId,
       currentPage: _currentPage,
@@ -196,6 +241,7 @@ class ReaderController extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _stopAutoFlushTimer();
     _sessionTimer.stop();
     _unflushedSeconds += _sessionTimer.elapsed.inSeconds;
     _sessionTimer.reset();

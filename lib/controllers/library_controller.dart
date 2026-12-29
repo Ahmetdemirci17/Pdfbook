@@ -8,6 +8,7 @@ import '../models/book.dart';
 enum LibraryFilter {
   all('Tümü'),
   reading('Okunuyor'),
+  favorites('Favoriler'),
   finished('Bitenler');
 
   const LibraryFilter(this.label);
@@ -56,6 +57,24 @@ class LibraryController extends ChangeNotifier {
   int get finishedCount => _books.where((b) => b.isFinished).length;
   int get totalReadingSeconds => _books.fold(0, (acc, b) => acc + b.readingSeconds);
 
+  /// Ana sayfa rafı için en son etkileşime geçilen kitaplar (en fazla 8 adet).
+  List<Book> get recentBooks {
+    final sorted = List<Book>.from(_books)
+      ..sort((a, b) {
+        final ad = a.lastOpenedAt ?? a.addedAt;
+        final bd = b.lastOpenedAt ?? b.addedAt;
+        return bd.compareTo(ad);
+      });
+    return sorted.take(8).toList(growable: false);
+  }
+
+  /// İstatistik ekranında en çok okunan kitaplar listesi.
+  List<Book> get topReadBooks {
+    final sorted = _books.where((b) => b.readingSeconds > 0).toList()
+      ..sort((a, b) => b.readingSeconds.compareTo(a.readingSeconds));
+    return sorted;
+  }
+
   /// Üstte öne çıkarılacak en son okunan kitap.
   Book? get continueReadingBook {
     final candidates = _books.where((b) => b.lastOpenedAt != null).toList();
@@ -68,7 +87,9 @@ class LibraryController extends ChangeNotifier {
   List<Book> filteredBooks({bool favoritesOnly = false}) {
     final q = _searchQuery.trim().toLowerCase();
     final result = _books.where((book) {
-      if (favoritesOnly && !book.isFavorite) return false;
+      if ((favoritesOnly || _filter == LibraryFilter.favorites) && !book.isFavorite) {
+        return false;
+      }
       if (_filter == LibraryFilter.reading && !book.isInProgress) return false;
       if (_filter == LibraryFilter.finished && !book.isFinished) return false;
       if (q.isNotEmpty) {
